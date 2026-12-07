@@ -716,7 +716,7 @@ const BRAWLERS = [
   { id: 'Surge', ko: '서지', role: '대미지 딜러', tier: 'S', wr: 52.4, safe: true, beats: ['Edgar', 'Bibi', 'Hank', 'Melodie', 'Chuck', 'Bolt', 'Thunder Frogs', 'Damian', 'Ash', 'Draco', 'Cordelius', 'Frank', 'Lily', 'Kit', 'Fang', 'Buzz'], loses: ['Mr. P', 'Spike', 'Sprout', 'Piper', 'Bo', 'Rosa'], style: '1레벨을 빨리 벗어나는 게 전부입니다. 첫 2~3타는 가젯/안전 교전으로 궁을 채우고, 3단계 사거리 이후엔 상대 돌진기만 받아치는 수문장 역할을 하세요.' },
   { id: 'Juju', ko: '주주', role: '아틸러리', tier: 'S', wr: 54.2, safe: true, beats: ['Lou', 'Emz', '8-Bit'], loses: ['Edgar', 'Mico', 'Melodie', 'Bibi', 'Trunk'], style: '부시(사거리 증가)·물(슬로우)·땅(추가딜) 지형 효과를 번갈아 쓰면서 그레고리(소환수)를 앞세워 존/길목을 잠그세요.' },
   { id: 'Thunder Frogs', ko: '썬더 프로그', role: '대미지 딜러', tier: 'A', wr: 52.0, safe: true, beats: ['Jacky', 'Brock', 'Pearl'], loses: ['Vince', 'Mr. P', 'Surge'], style: '벽과 엄폐가 많은 맵에서 압도적. 중거리 교전 각을 유지하며 상대가 뭉칠 때 광역 압박으로 진영을 무너뜨리세요.' },
-  { id: 'Nori', ko: '노리', role: '대미지 딜러', tier: 'A', wr: 51.8, safe: true, beats: ['8-Bit', 'Colt', 'Colette', 'Jessie'], loses: ['Chuck', 'Melodie', 'Edgar'], style: '하이스트/오픈 라인 최강 딜러. 상대 수비 라인과 금고 각도를 동시에 위협하며 안전거리에서 누적 DPS를 꾸준히 박으세요.' },
+  { id: 'Nori', ko: '노리', role: '어쌔신', tier: 'A', wr: 51.8, safe: true, beats: ['8-Bit', 'Colt', 'Colette', 'Jessie'], loses: ['Chuck', 'Melodie', 'Edgar'], style: '하이스트/오픈 라인 최강 딜러. 상대 수비 라인과 금고 각도를 동시에 위협하며 안전거리에서 누적 DPS를 꾸준히 박으세요.' },
   { id: 'Vince', ko: '빈스', role: '마크스맨', tier: 'B', wr: 50.1, safe: true, beats: ['Piper', 'Brock', 'Nani', 'Thunder Frogs', 'Angelo'], loses: ['Mr. P', 'Edgar', 'Leon'], style: '마스터+ 최다 밴 카드. 바운티/오픈 맵에서 선제 포킹으로 체력 우위를 잡고, 상대가 좁은 각으로 들어올 때 마무리하세요.' },
   { id: 'Lou', ko: '루', role: '컨트롤러', tier: 'A', wr: 51.5, safe: true, beats: ['Hank', 'Bibi', 'Jacky', 'Draco', 'Chuck', 'Bolt', 'Melodie', 'Rosa', 'Ollie', 'Damian', 'Ash', 'Kenji', 'Amber', 'Sam', 'Trunk', 'Frank'], loses: ['Juju', 'Sprout', 'Brock', 'Larry & Lawrie', 'Barley'], style: '탱커 카운터 핵심 픽. 거점이나 좁은 입구에 궁극기 얼음판을 깔아 적 탱커 진입을 원천 봉쇄하고 빙결 스턴으로 킬을 만드세요.' },
   { id: 'Emz', ko: '엠즈', role: '컨트롤러', tier: 'S', wr: 52.9, safe: true, beats: ['El Primo', 'Jacky', 'Rosa', 'Shelly', 'Nita', 'Sam', 'Doug', 'Sandy', 'Moe', 'Meg'], loses: ['Hank', 'Mortis', 'Piper', 'Bolt', 'Bibi', 'Juju', 'Rico', 'Angelo', 'Larry & Lawrie', 'Barley', 'Jessie'], style: '중거리 유지가 생명. 탱커가 붙으면 즉시 밀치기 가젯 후 뒷무빙하며 최대 3틱 대미지를 맞추세요.' },
@@ -1072,6 +1072,21 @@ function renderSlots() {
   });
 }
 
+// ==== 지형·사거리 적합성 테이블 (개활지/저격 맵 오추천 방지) ====
+// 개활지에서 정면 교전이 불가능한 순수 근접/단거리 픽 (샷건·근접 탱커·근접 암살자·근접 서포터)
+const MELEE_ONLY = new Set([
+  'El Primo', 'Jacky', 'Rosa', 'Bull', 'Frank', 'Hank', 'Bibi', 'Ash', 'Draco', 'Ollie',
+  'Doug', 'Sam', 'Trunk', 'Buzz', 'Shelly', 'Edgar', 'Mico', 'Shade', 'Alli', 'Gigi',
+  'Nita', 'Darryl', 'Buster', 'Mortis', 'Lily', 'Kit', 'Fang'
+]);
+// 개활지에서 사거리로 버티는 장거리 포킹·저격 카운터 (감점 예외 + 바운티/녹아웃 가점)
+const LONG_RANGE_POKE = new Set([
+  'Mr. P', 'Bolt', 'Vince', 'Najia', 'Sprout', 'Tick', 'Grom', 'Gray', 'Gus', 'Byron',
+  'Leon', 'Nani', 'Piper', 'Angelo', 'Mandy', 'Belle', 'Brock', 'Pearl', 'Eve', 'Carl'
+]);
+// 하이스트 금고 딜러 (오브젝티브 화력)
+const HEIST_DPS = ['Nori', '8-Bit', 'Colt', 'Melodie', 'Chuck', 'Colette', 'Nita', 'Jessie', 'Brock', 'Penny'];
+
 function scoreBrawler(b, curMap) {
   let score = (b.wr - 47) * 4.5; // base winrate weight
   const reasons = [];
@@ -1084,10 +1099,46 @@ function scoreBrawler(b, curMap) {
   else if (topIdx >= 3) { score += 15; reasons.push(`${curMap.ko} 주력 메타픽`); }
 
   // Mode/Tag synergy
-  if (curMap.tags.includes('tank') && b.role === '탱크') score += 6;
-  if (curMap.tags.includes('sniper') && b.role === '마크스맨') score += 7;
+  const isOpen = curMap.tags.includes('open');
+  const isSniper = curMap.tags.includes('sniper');
+  const hasCover = curMap.tags.includes('bush') || curMap.tags.includes('walled') || curMap.tags.includes('tank');
+  const isSniperMode = curMap.mode === 'bounty' || curMap.mode === 'ko';
+  const mapTop = new Set(curMap.top);
+
+  // 개활지/저격 맵: 근접·단거리 픽은 강하게 감점 (맵 데이터가 top에 올린 예외는 유지)
+  if (isOpen || isSniper) {
+    if (MELEE_ONLY.has(b.id) && !mapTop.has(b.id)) {
+      let pen = isOpen ? (isSniper ? 34 : 30) : 20; // 완전 개활지 > 개활지 > 벽·부시 섞인 저격맵
+      if (hasCover) pen -= 6;                        // 엄폐가 있으면 접근 각이 생기므로 완화
+      score -= pen;
+      warns.push('개활지 사거리 열세');
+    }
+    if (LONG_RANGE_POKE.has(b.id) || b.role === '마크스맨') {
+      if (isSniperMode && isSniper) {
+        score += LONG_RANGE_POKE.has(b.id) ? 14 : 12;
+        reasons.push('개활지 저격·포킹 적합');
+      } else if (isOpen && LONG_RANGE_POKE.has(b.id)) {
+        score += 6;
+      }
+    }
+  }
+
+  // 하이스트: 금고 딜러 우선 (근접 탱커가 아닌 오브젝티브 화력)
+  if (curMap.tags.includes('heist_dps') && HEIST_DPS.includes(b.id)) {
+    score += 10;
+    reasons.push('금고 딜링 적합');
+  }
+
+  // 부시·벽·탱커 맵: 근접이 자연스럽게 우대, 개활지라도 맵 데이터가 top에 올린 탱커는 유지
+  const isBushMap = curMap.tags.includes('bush') || curMap.tags.includes('tank');
+  if (!isOpen && !isSniper) {
+    if (curMap.tags.includes('tank') && b.role === '탱크') score += 6;
+    if (isBushMap && MELEE_ONLY.has(b.id)) score += 4;
+  } else if (curMap.tags.includes('tank') && b.role === '탱크' && mapTop.has(b.id)) {
+    score += 6;
+  }
   if (curMap.tags.includes('walled') && b.role === '아틸러리') score += 6;
-  if (curMap.tags.includes('heist_dps') && ['Nori','8-Bit','Colt','Melodie','Chuck','Colette','Nita'].includes(b.id)) score += 10;
+  if (isSniper && b.role === '마크스맨') score += 7;
 
   // Turn safety
   if (state.turn === 'early') {

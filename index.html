@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>브롤 경쟁전 밴픽 도우미</title>
+<style>
+  :root {
+    --bg: #0f131a;
+    --surface: #171d27;
+    --surface-2: #1f2735;
+    --border: #2a3446;
+    --text: #f3f6fb;
+    --muted: #94a3b8;
+    --gold: #f5b932;
+    --gold-dim: rgba(245, 185, 50, 0.14);
+    --ally: #3b82f6;
+    --ally-dim: rgba(59, 130, 246, 0.16);
+    --enemy: #ef4444;
+    --enemy-dim: rgba(239, 68, 68, 0.16);
+    --ban: #f97316;
+    --ban-dim: rgba(249, 115, 22, 0.16);
+    --good: #22c55e;
+    --good-dim: rgba(34, 197, 94, 0.15);
+    --radius: 14px;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f1f4f9;
+      --surface: #ffffff;
+      --surface-2: #e8edf5;
+      --border: #d5deeb;
+      --text: #111827;
+      --muted: #64748b;
+      --gold: #d97706;
+      --gold-dim: rgba(217, 119, 6, 0.12);
+      --ally: #2563eb;
+      --ally-dim: rgba(37, 99, 235, 0.11);
+      --enemy: #dc2626;
+      --enemy-dim: rgba(220, 38, 38, 0.11);
+      --ban: #ea580c;
+      --ban-dim: rgba(234, 88, 12, 0.11);
+      --good: #16a34a;
+      --good-dim: rgba(22, 163, 74, 0.12);
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 100vw;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 12px calc(28px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .badge-season {
+    background: var(--gold-dim);
+    color: var(--gold);
+    border: 1px solid rgba(245, 185, 50, 0.35);
+    font-family: "Barlow Condensed", Pretendard, sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: Jua, Pretendard, sans-serif;
+    font-size: 18px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn-reset {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-reset:active { transform: scale(0.97); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .col {
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (min-width: 820px) {
+    .layout {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      align-items: start;
+    }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    min-width: 0;
+  }
+
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sec-title {
+    font-family: Jua, Pretendard, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sec-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Mode pills */
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+    scrollbar-width: none;
+  }
+  .mode-tabs::-webkit-scrollbar { display: none; }
+
+  .mode-pill {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mode-pill.active {
+    background: var(--gold);
+    color: #111;
+    border-color: var(--gold);
+  }
+
+  .map-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .map-btn {
+    text-align: left;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    border-radius: 11px;
+    padding: 9px 10px;
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.15s;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .map-btn.active {
+    border-color: var(--gold);
+    background: var(--gold-dim);
+  }
+  .map-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .map-en {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .map-info-bar {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-size: 12.5px;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .map-info-bar strong { color: var(--gold); }
+
+  /* Turn & Tier controls */
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .seg button.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+
+  /* Draft Slots */
+  .draft-group {
+    margin-bottom: 12px;
+  }
+  .draft-label {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .draft-label.ban { color: var(--ban); }
+  .draft-label.ally { color: var(--ally); }
+  .draft-label.enemy { color: var(--enemy); }
+
+  .slots-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .slot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px dashed var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .slot-chip.filled.ban { background: var(--ban-dim); border: 1px solid var(--ban); color: var(--text); }
+  .slot-chip.filled.ally { background: var(--ally-dim); border: 1px solid var(--ally); color: var(--text); }
+  .slot-chip.filled.enemy { background: var(--enemy-dim); border: 1px solid var(--enemy); color: var(--text); }
+  .slot-chip .x { opacity: 0.7; font-size: 12px; }
+
+  .quick-bans {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .quick-tag {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .quick-tag:hover { border-color: var(--ban); color: var(--text); }
+
+  /* Recommendations */
+  .rec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rec-card {
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    padding: 12px;
+    position: relative;
+  }
+  .rec-card.top1 {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, var(--gold-dim), var(--surface-2) 55%);
+  }
+  .rec-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .rec-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .rec-rank {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-family: "Barlow Condensed", sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .rec-card.top1 .rec-rank {
+    background: var(--gold);
+    color: #111;
+  }
+  .rec-name {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .rec-role {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .rec-score {
+    font-family: "Barlow Condensed", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--good);
+    white-space: nowrap;
+  }
+
+  .rec-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .reason-pill {
+    font-size: 11.5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--good-dim);
+    color: var(--good);
+    font-weight: 600;
+  }
+  .reason-pill.warn {
+    background: var(--ban-dim);
+    color: var(--ban);
+  }
+
+  .playstyle-box {
+    background: var(--surface);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    color: var(--text);
+    border-left: 3px solid var(--gold);
+  }
+  .playstyle-box .ps-title {
+    font-weight: 700;
+    font-size: 11.5px;
+    color: var(--gold);
+    margin-bottom: 3px;
+  }
+  .build-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .build-pill {
+    font-size: 11.5px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .build-pill b { color: var(--gold); font-weight: 700; }
+
+  .trio-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .trio-box strong { color: var(--ally); }
+
+  /* Picker Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  @media (min-width: 640px) {
+    .modal-backdrop.open { align-items: center; }
+  }
+  .modal {
+    width: 100%;
+    max-width: 560px;
+    max-height: 82vh;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px 18px 0 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 640px) {
+    .modal { border-radius: 18px; }
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .modal-head h2 {
+    margin: 0;
+    font-family: Jua, Pretendard, sans-serif;
+    font-size: 17px;
+    font-weight: 400;
+  }
+  .search-input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+    margin-bottom: 8px;
+    outline: none;
+  }
+  .role-filters {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .role-filters::-webkit-scrollbar { display: none; }
+  .role-chip {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .role-chip.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+    font-weight: 700;
+  }
+  .brawler-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  @media (min-width: 480px) {
+    .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .b-item {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 8px 5px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--text);
+    min-width: 0;
+  }
+  .b-item.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .b-item .b-name {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .b-item .b-meta {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .tier-s { color: var(--gold) !important; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="badge-season">RANKED · 2026.12</span>
+      <h1>브롤스타즈 밴픽 도우미</h1>
+    </div>
+    <button class="btn-reset" id="btnReset">새 판 초기화</button>
+  </header>
+
+  <div class="layout">
+    <!-- Left: Map & Draft Board -->
+    <div class="col">
+      <section class="card" style="margin-bottom:14px;">
+        <div class="sec-head">
+          <div class="sec-title">🗺️ 1. 맵 선택</div>
+          <div class="sec-sub">시즌 24개 공식 풀</div>
+        </div>
+        <div class="mode-tabs" id="modeTabs"></div>
+        <div class="map-grid" id="mapGrid"></div>
+        <div class="map-info-bar" id="mapInfoBar"></div>
+      </section>
+
+      <section class="card">
+        <div class="sec-head">
+          <div class="sec-title">⚔️ 2. 중간 밴픽 입력</div>
+          <div class="sec-sub">슬롯을 눌러 선택</div>
+        </div>
+
+        <div class="controls-row">
+          <div class="seg" id="turnSeg">
+            <button data-turn="early" class="active">선픽 / 초반</button>
+            <button data-turn="late">후픽 / 막픽</button>
+          </div>
+          <div class="seg" id="rankSeg">
+            <button data-rank="mid" class="active">다이아~신화</button>
+            <button data-rank="high">전설~마스터+</button>
+          </div>
+        </div>
+
+        <div class="draft-group">
+          <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
+          <div class="slots-row" id="banSlots"></div>
+          <div class="quick-bans" id="quickBans"></div>
+        </div>
+
+        <div class="draft-group">
+          <div class="draft-label ally"><span>🟦 우리 팀 픽 (이미 뽑은 아군)</span><span id="allyCount">0/2</span></div>
+          <div class="slots-row" id="allySlots"></div>
+        </div>
+
+        <div class="draft-group" style="margin-bottom:0;">
+          <div class="draft-label enemy"><span>🟥 상대 팀 픽 (보이는 적군)</span><span id="enemyCount">0/3</span></div>
+          <div class="slots-row" id="enemySlots"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: Recommendation & Playstyle -->
+    <div class="col">
+      <section class="card">
+        <div class="sec-head">
+          <div class="sec-title">🎯 3. 최적 픽 & 플레이스타일</div>
+          <div class="sec-sub" id="recContext">만렙 · 전체 브롤러 기준</div>
+        </div>
+        <div class="rec-list" id="recList"></div>
+        <div class="trio-box" id="trioBox"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Brawler Picker Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">브롤러 선택</h2>
+      <button class="btn-reset" id="btnCloseModal">닫기</button>
+    </div>
+    <input type="text" class="search-input" id="searchInput" placeholder="이름 검색 (예: 미스터P, 에드거, Chuck, Nori...)">
+    <div class="role-filters" id="roleFilters"></div>
+    <div class="brawler-grid" id="brawlerGrid"></div>
+  </div>
+</div>
+
+<script>
+// 2026-12-07 기준 경쟁전 메타 데이터 (BrawlZone / SeeMeta / DraftLookout / DraftMeta 반영)
+const MODES = [
+  { id: 'gem', name: '젬 그랩' },
+  { id: 'heist', name: '하이스트' },
+  { id: 'bounty', name: '바운티' },
+  { id: 'ball', name: '브롤 볼' },
+  { id: 'hotzone', name: '핫 존' },
+  { id: 'ko', name: '녹아웃' }
+];
+
+const MAPS = [
+  // Gem Grab
+  { id: 'double-swoosh', mode: 'gem', ko: '이중 훔치기', en: 'Double Swoosh', desc: '좌우 큰 부시 싸움이 핵심인 맵. 정찰·소환수·중근거리 교전이 강세.', top: ['Bolt', 'Mr. P', 'Bo', 'Surge', 'Edgar'], trio: ['Bo', 'Surge', 'Edgar'], bans: ['Mr. P', 'Lou', 'Edgar', 'Bo'], tags: ['bush', 'midrange'] },
+  { id: 'gem-fort', mode: 'gem', ko: '보석 요새', en: 'Gem Fort', desc: '중앙 통로가 좁고 벽 뒤 엄폐가 많아 투척·탱커·라인 유지력이 중요.', top: ['Bolt', 'Damian', 'Tara', 'Surge', 'Lou'], trio: ['Surge', 'Lou', 'Edgar'], bans: ['Lou', 'Thunder Frogs', 'Edgar', 'Tara'], tags: ['walled', 'tank'] },
+  { id: 'hard-rock-mine', mode: 'gem', ko: '하드 록 광산', en: 'Hard Rock Mine', desc: '중앙 보석 시야 장악과 양 사이드 부시 암살 압박이 공존하는 맵.', top: ['Ollie', 'Bolt', 'Mr. P', 'Surge', 'Janet'], trio: ['Surge', 'Edgar', 'Janet'], bans: ['Mr. P', 'Edgar', 'Surge', 'Ollie'], tags: ['bush', 'midrange'] },
+  { id: 'undermine', mode: 'gem', ko: '언더마인', en: 'Undermine', desc: '사선 벽이 많아 행크·보·자넷 등 각도 싸움과 지뢰 장악력이 빛나는 맵.', top: ['Hank', 'Bolt', 'Bo', 'Janet', 'Nori'], trio: ['Surge', 'Janet', 'Nori'], bans: ['Hank', 'Bo', 'Nori', 'Mr. P'], tags: ['walled', 'midrange'] },
+
+  // Heist
+  { id: 'bridge-too-far', mode: 'heist', ko: '너무 먼 다리', en: 'Bridge Too Far', desc: '3갈래 일자형 초장거리 라인전. 금고 딜링과 장거리 저격이 필수.', top: ['Nori', '8-Bit', 'Colt', 'Chuck', 'Colette'], trio: ['Colt', '8-Bit', 'Nori'], bans: ['Nori', 'Chuck', 'Colt', '8-Bit'], tags: ['open', 'heist_dps'] },
+  { id: 'hot-potato', mode: 'heist', ko: '뜨거운 감자', en: 'Hot Potato', desc: '벽과 부시가 많아 기동형 어쌔신과 근접 금고 폭딜 조합이 강한 맵.', top: ['Bibi', 'Nita', 'Melodie', 'Rico', 'Chuck'], trio: ['Rico', 'Nita', 'Melodie'], bans: ['Melodie', 'Chuck', 'Nori', 'Rico'], tags: ['walled', 'heist_dps'] },
+  { id: 'kaboom-canyon', mode: 'heist', ko: '카붐 캐니언', en: 'Kaboom Canyon', desc: '중앙 개활지와 사이드 돌파를 병행하는 하이스트 대표 맵.', top: ['Nori', 'Melodie', 'Bibi', 'Colette', 'Chuck'], trio: ['Colette', 'Melodie', 'Nori'], bans: ['Nori', 'Melodie', 'Chuck', 'Colette'], tags: ['open', 'heist_dps'] },
+  { id: 'safe-zone', mode: 'heist', ko: '안전 지대', en: 'Safe Zone', desc: '척 철길과 원거리 금고 딜러(노리·8비트·멜로디)의 화력전 맵.', top: ['Nori', 'Chuck', 'Melodie', '8-Bit', 'Colette'], trio: ['8-Bit', 'Melodie', 'Nori'], bans: ['Chuck', 'Nori', 'Melodie', '8-Bit'], tags: ['open', 'heist_dps'] },
+
+  // Bounty
+  { id: 'dry-season', mode: 'bounty', ko: '메마른 시즌', en: 'Dry Season', desc: '벽과 개활지가 섞여 원거리 견제와 미스터 P·빈스 포킹이 강력한 맵.', top: ['Bolt', 'Mr. P', 'Vince', 'Gus', 'Gray'], trio: ['Mr. P', 'Gus', 'Gray'], bans: ['Vince', 'Mr. P', 'Thunder Frogs', 'Bolt'], tags: ['open', 'sniper'] },
+  { id: 'hideout', mode: 'bounty', ko: '은신처', en: 'Hideout', desc: '스나이퍼와 은신·돌진 암살자가 맞붙는 전형적인 원거리/암살 바운티.', top: ['Mr. P', 'Bolt', 'Vince', 'Piper', 'Leon'], trio: ['Piper', 'Leon', 'Vince'], bans: ['Vince', 'Mr. P', 'Piper', 'Angelo'], tags: ['open', 'sniper'] },
+  { id: 'layer-cake', mode: 'bounty', ko: '레이어 케이크', en: 'Layer Cake', desc: '격자형 벽이 많아 투척·벽 관통(브록/미스터P)과 기습에 유리한 맵.', top: ['Mr. P', 'Thunder Frogs', 'Bolt', 'Brock', 'Surge'], trio: ['Brock', 'Carl', 'Surge'], bans: ['Thunder Frogs', 'Mr. P', 'Brock', 'Sprout'], tags: ['walled', 'sniper'] },
+  { id: 'shooting-star', mode: 'bounty', ko: '별내림', en: 'Shooting Star', desc: '완전 개활지 장거리전. 사거리와 포터(미스터P)·저격수 싸움.', top: ['Mr. P', 'Bolt', 'Sprout', 'Nani', 'Vince'], trio: ['Nani', 'Najia', 'Vince'], bans: ['Mr. P', 'Vince', 'Nani', 'Angelo'], tags: ['open', 'sniper'] },
+
+  // Brawl Ball
+  { id: 'center-stage', mode: 'ball', ko: '센터 스테이지', en: 'Center Stage', desc: '중앙 부시 밀집 구역에서 탱커와 브롤볼 돌파 조합이 힘싸움하는 맵.', top: ['Jacky', 'Bibi', 'El Primo', 'Rico', 'Spike'], trio: ['Rico', 'Spike', 'El Primo'], bans: ['Rico', 'Lou', 'Edgar', 'Frank'], tags: ['bush', 'tank'] },
+  { id: 'pinball-dreams', mode: 'ball', ko: '핀볼의 꿈', en: 'Pinball Dreams', desc: '벽 반사각과 부시가 넓어 리코·행크·비비가 빛을 발하는 맵.', top: ['Hank', 'Sam', 'Thunder Frogs', 'Rico', 'Bibi'], trio: ['Rico', 'Bibi', 'Surge'], bans: ['Rico', 'Thunder Frogs', 'Hank', 'Lou'], tags: ['walled', 'tank'] },
+  { id: 'sneaky-fields', mode: 'ball', ko: '스니키 필드', en: 'Sneaky Fields', desc: '양쪽 풀숲이 길어 근접 탱커와 부시 체크·안티탱크가 맞붙는 맵.', top: ['Jacky', 'Rosa', 'El Primo', 'Spike', 'Emz'], trio: ['Spike', 'El Primo', 'Emz'], bans: ['Emz', 'Spike', 'Rosa', 'Edgar'], tags: ['bush', 'tank'] },
+  { id: 'triple-dribble', mode: 'ball', ko: '트리플 드리블', en: 'Triple Dribble', desc: '골대 앞 벽이 단단해 투척/벽넘기·탱커 라인전 위주의 맵.', top: ['Thunder Frogs', 'Jacky', 'Hank', 'Rico', 'Emz'], trio: ['Rico', 'El Primo', 'Emz'], bans: ['Thunder Frogs', 'Rico', 'Hank', 'Emz'], tags: ['walled', 'tank'] },
+
+  // Hot Zone
+  { id: 'dueling-beetles', mode: 'hotzone', ko: '결투의 딱정벌레', en: 'Dueling Beetles', desc: '중앙 단일 존과 좁은 진입로. 척 철길·행크·보 지뢰 장악이 압도적.', top: ['Chuck', 'Hank', 'Bo', 'Bibi', 'Draco'], trio: ['Surge', 'Amber', 'Chuck'], bans: ['Chuck', 'Bo', 'Lou', 'Hank'], tags: ['walled', 'tank'] },
+  { id: 'open-business', mode: 'hotzone', ko: '오픈 비즈니스', en: 'Open Business', desc: '중앙 벽 너머로 행크·주주·래리&로리 견제와 탱커 버티기가 강한 맵.', top: ['Hank', 'Chuck', 'Juju', 'Ollie', 'Ash'], trio: ['Emz', 'Gray', 'Hank'], bans: ['Hank', 'Chuck', 'Juju', 'Lou'], tags: ['walled', 'tank'] },
+  { id: 'parallel-plays', mode: 'hotzone', ko: '평행선', en: 'Parallel Plays', desc: '2개 거점 분할전. 벽 사이 주주·행크·루와 기동력 있는 척/비비가 강함.', top: ['Chuck', 'Juju', 'Bibi', 'Hank', 'Lou'], trio: ['Lou', 'Edgar', 'Juju'], bans: ['Lou', 'Juju', 'Chuck', 'Hank'], tags: ['walled', 'tank'] },
+  { id: 'ring-of-fire', mode: 'hotzone', ko: '불의 고리', en: 'Ring of Fire', desc: '중앙 거점이 뚫려 있어 보·엠즈·제시·척의 광역 지역 장악이 핵심.', top: ['Bo', 'Chuck', 'Emz', 'Tick', 'Jessie'], trio: ['Bo', 'Emz', 'Chuck'], bans: ['Bo', 'Emz', 'Chuck', 'Amber'], tags: ['open', 'midrange'] },
+
+  // Knockout
+  { id: 'belles-rock', mode: 'ko', ko: '벨의 바위', en: "Belle's Rock", desc: '벽 뒤 포킹과 막판 독구름 싸움. 투척·미스터 P·에드거 막픽 기습이 강세.', top: ['Thunder Frogs', 'Mr. P', 'Edgar', 'Brock', 'Mico'], trio: ['Brock', 'Mr. P', 'Mico'], bans: ['Thunder Frogs', 'Mr. P', 'Edgar', 'Brock'], tags: ['walled', 'sniper'] },
+  { id: 'flaring-phoenix', mode: 'ko', ko: '타오르는 불사조', en: 'Flaring Phoenix', desc: '중앙 부시와 벽이 있어 중반 이후 암살자(에드거·미코)와 원거리가 대치.', top: ['Edgar', 'Thunder Frogs', 'Pearl', 'Brock', 'Mr. P'], trio: ['Brock', 'Edgar', 'Pearl'], bans: ['Edgar', 'Thunder Frogs', 'Mr. P', 'Pearl'], tags: ['bush', 'sniper'] },
+  { id: 'new-horizons', mode: 'ko', ko: '새로운 지평선', en: 'New Horizons', desc: '긴 사선과 벽 엄폐가 공존해 스프라웃·미스터 P·브록의 포킹 효율이 최고.', top: ['Mr. P', 'Thunder Frogs', 'Sprout', 'Brock', 'Spike'], trio: ['Brock', 'Spike', 'Mr. P'], bans: ['Mr. P', 'Thunder Frogs', 'Sprout', 'Brock'], tags: ['walled', 'sniper'] },
+  { id: 'out-in-the-open', mode: 'ko', ko: '탁 트인 전장', en: 'Out in the Open', desc: '넓은 개활지 저격전. 펄·브록·미스터 P·진의 사거리와 한방 싸움.', top: ['Mr. P', 'Brock', 'Pearl', 'Gene', 'Angelo'], trio: ['Brock', 'Gene', 'Mr. P'], bans: ['Mr. P', 'Brock', 'Angelo', 'Vince'], tags: ['open', 'sniper'] }
+];
+
+const ROLES = ['전체', '컨트롤러', '탱크', '대미지 딜러', '어쌔신', '마크스맨', '아틸러리', '서포터'];
+
+// 주요 메타 브롤러 DB (티어, 역할군, 승률, 카운터 대상, 천적, 플레이스타일)
+const BRAWLERS = [
+  { id: 'Chuck', ko: '척', role: '대미지 딜러', tier: 'S+', wr: 54.9, safe: true, beats: ['Bo', 'Nori', 'Jessie', 'Tick', 'Hank'], loses: ['Lou', 'Cordelius', 'El Primo', 'Surge'], style: '첫 궁극기부터 상대 진영~거점/금고를 잇는 3~4개 포스트를 빠르게 깔고, 돌진 궤적 위 적만 긁으며 어그로와 지역 장악을 동시에 가져가세요.' },
+  { id: 'Mr. P', ko: '미스터 P', role: '컨트롤러', tier: 'S+', wr: 55.0, safe: true, beats: ['Piper', 'Angelo', 'Nani', 'Brock', 'Gene', 'Sprout'], loses: ['Edgar', 'Melodie', 'Mico', 'Bibi', 'Mortis'], style: '벽 너머로 가방을 튕겨 저격수 탄창을 빼고, 포터 기지는 절대 부서지지 않는 본진 뒤쪽 엄폐물에 숨겨 지속 압박하세요.' },
+  { id: 'Bo', ko: '보', role: '컨트롤러', tier: 'S+', wr: 54.4, safe: true, beats: ['Bibi', 'Jacky', 'Rosa', 'Surge', 'Bo'], loses: ['Chuck', 'Mr. P', 'Sprout', 'Edgar'], style: '중앙 길목·거점 진입로에 지뢰를 대각선으로 깔아 동선을 묶고, 독수리의 눈/올가미 토템 시너지로 부시 주도권을 먼저 잡으세요.' },
+  { id: 'Bolt', ko: '볼트', role: '탱크', tier: 'S+', wr: 55.1, safe: true, beats: ['Piper', 'Brock', 'Mr. P', 'Emz'], loses: ['Surge', 'Colette', 'Lou', 'Spike'], style: '시즌 최상위 탱커. 무리하게 정면으로 녹지 말고 엄폐물 끼고 라인을 밀어 올린 뒤 아군과 함께 킬각을 여세요.' },
+  { id: 'Hank', ko: '행크', role: '탱크', tier: 'S+', wr: 55.9, safe: false, beats: ['Emz', 'Bo', 'Sandy', 'Bibi', 'Sprout'], loses: ['Lou', 'Surge', 'Colette', 'El Primo', 'Frank'], style: '벽 뒤에서 풍선을 최대로 모은 채 각도를 재다가 순간적으로 몸만 내밀어 광역 폭딜을 넣고, 암살자가 붙으면 즉시 궁극기로 받아치세요.' },
+  { id: 'Bibi', ko: '비비', role: '탱크', tier: 'S+', wr: 54.7, safe: false, beats: ['Mr. P', 'Sprout', 'Emz', 'Tick', 'Nita'], loses: ['Surge', 'Lou', 'El Primo', 'Colette', 'Frank'], style: '이속 스타파워/보호막을 활용해 사이드 라인을 넓게 돌며 투척수·원거리를 밀어내고, 풍선껌 2타 반사각을 노려 좁은 골목에서 이득을 보세요.' },
+  { id: 'Edgar', ko: '에드거', role: '어쌔신', tier: 'S', wr: 53.2, safe: false, beats: ['Mr. P', 'Sprout', 'Tick', 'Barley', 'Piper', 'Dynamike'], loses: ['Surge', 'Gale', 'Bull', 'Shelly', 'Jacky', 'Otis'], style: '선픽 금지, 막픽 카운터용. 초반엔 가젯으로 궁극기만 채우고, 상대 핵심 저격수나 투척수가 탄창·도주기를 뺀 순간만 노려 덮치세요.' },
+  { id: 'Melodie', ko: '멜로디', role: '어쌔신', tier: 'S', wr: 53.1, safe: true, beats: ['Mr. P', 'Dynamike', 'Sprout', '8-Bit', 'Colt'], loses: ['Surge', 'Lou', 'Cordelius', 'Gale', 'Stu'], style: '음표 3스택을 먼저 쌓은 뒤 3단 대시 궁극기로 상대 뒷라인이나 하이스트 금고에 순식간에 붙어 시계방향으로 비비며 딜을 꽂으세요.' },
+  { id: 'Surge', ko: '서지', role: '대미지 딜러', tier: 'S', wr: 52.4, safe: true, beats: ['Edgar', 'Bibi', 'Hank', 'Melodie', 'El Primo', 'Jacky', 'Mortis'], loses: ['Mr. P', 'Spike', 'Sprout', 'Piper', 'Bo'], style: '1레벨을 빨리 벗어나는 게 전부입니다. 첫 2~3타는 가젯/안전 교전으로 궁을 채우고, 3단계 사거리 이후엔 상대 돌진기만 받아치는 수문장 역할을 하세요.' },
+  { id: 'Juju', ko: '주주', role: '아틸러리', tier: 'S', wr: 54.2, safe: true, beats: ['Lou', 'Emz', 'Bo', 'Sprout', '8-Bit'], loses: ['Edgar', 'Mico', 'Melodie', 'Bibi'], style: '부시(사거리 증가)·물(슬로우)·땅(추가딜) 지형 효과를 번갈아 쓰면서 그레고리(소환수)를 앞세워 존/길목을 잠그세요.' },
+  { id: 'Thunder Frogs', ko: '썬더 프로그', role: '대미지 딜러', tier: 'A', wr: 52.0, safe: true, beats: ['Jacky', 'Brock', 'Sprout', 'Pearl'], loses: ['Vince', 'Mr. P', 'Surge'], style: '벽과 엄폐가 많은 맵에서 압도적. 중거리 교전 각을 유지하며 상대가 뭉칠 때 광역 압박으로 진영을 무너뜨리세요.' },
+  { id: 'Nori', ko: '노리', role: '대미지 딜러', tier: 'A', wr: 51.8, safe: true, beats: ['8-Bit', 'Colt', 'Colette', 'Jessie'], loses: ['Chuck', 'Melodie', 'Edgar'], style: '하이스트/오픈 라인 최강 딜러. 상대 수비 라인과 금고 각도를 동시에 위협하며 안전거리에서 누적 DPS를 꾸준히 박으세요.' },
+  { id: 'Vince', ko: '빈스', role: '마크스맨', tier: 'B', wr: 50.1, safe: true, beats: ['Piper', 'Brock', 'Nani', 'Thunder Frogs'], loses: ['Mr. P', 'Edgar', 'Leon'], style: '마스터+ 최다 밴 카드. 바운티/오픈 맵에서 선제 포킹으로 체력 우위를 잡고, 상대가 좁은 각으로 들어올 때 마무리하세요.' },
+  { id: 'Lou', ko: '루', role: '컨트롤러', tier: 'A', wr: 51.5, safe: true, beats: ['Hank', 'Bibi', 'Jacky', 'El Primo', 'Draco', 'Chuck'], loses: ['Juju', 'Mr. P', 'Sprout', 'Brock'], style: '탱커 카운터 핵심 픽. 거점이나 좁은 입구에 궁극기 얼음판을 깔아 적 탱커 진입을 원천 봉쇄하고 빙결 스턴으로 킬을 만드세요.' },
+  { id: 'Emz', ko: '엠즈', role: '컨트롤러', tier: 'S', wr: 52.9, safe: true, beats: ['El Primo', 'Jacky', 'Rosa', 'Shelly', 'Nita'], loses: ['Hank', 'Edgar', 'Mortis', 'Piper', 'Sprout'], style: '중거리 유지가 생명. 탱커가 붙으면 즉시 밀치기 가젯 후 뒷무빙하며 최대 3틱 대미지를 맞추세요.' },
+  { id: 'Spike', ko: '스파이크', role: '대미지 딜러', tier: 'A', wr: 50.9, safe: true, beats: ['El Primo', 'Jacky', 'Rosa', 'Surge', 'Bibi'], loses: ['Brock', 'Piper', 'Sprout', 'Mr. P'], style: '부시 체크와 안티탱크 겸용. 커브볼/선인장 가젯으로 원거리 탄도 막아주며 중앙 라인을 안정적으로 받치세요.' },
+  { id: 'Jacky', ko: '재키', role: '탱크', tier: 'A', wr: 51.3, safe: false, beats: ['Edgar', 'Mortis', 'Bibi', 'El Primo'], loses: ['Lou', 'Surge', 'Emz', 'Spike', 'Colette'], style: '부시 많은 브롤볼 맵 전용. 이속 가젯으로 부시에서 기습 3타 후 벽 뒤로 빠지고, 공을 쥔 적을 궁극기로 끌어와 끊으세요.' },
+  { id: 'El Primo', ko: '엘 프리모', role: '탱크', tier: 'S', wr: 53.1, safe: false, beats: ['Hank', 'Bibi', 'Frank', 'Chuck', 'Jacky'], loses: ['Surge', 'Lou', 'Emz', 'Spike', 'Colette'], style: '맞으면서 궁을 채워 상대 핵심 딜러나 공 잡은 적 위로 점프해 진형을 붕괴시키세요. 원거리 맵엔 절대 금지.' },
+  { id: 'Rosa', ko: '로사', role: '탱크', tier: 'A', wr: 51.9, safe: false, beats: ['Surge', 'Bibi', 'El Primo'], loses: ['Emz', 'Spike', 'Lou', 'Griff'], style: '스니키 필드 같은 부시 맵에서 풀숲 가젯으로 라인을 이어 붙이고 보호막을 켠 채 시야 압박으로 전진하세요.' },
+  { id: 'Rico', ko: '리코', role: '대미지 딜러', tier: 'A', wr: 50.3, safe: true, beats: ['Bibi', 'El Primo', 'Emz', 'Colt'], loses: ['Sprout', 'Barley', 'Edgar', 'Hank'], style: '벽 반사각이 나오는 브롤볼·하이스트에서 몸을 노출하지 않고 통로를 탄막으로 봉쇄해 적 이동을 막으세요.' },
+  { id: 'Brock', ko: '브록', role: '마크스맨', tier: 'A', wr: 50.4, safe: true, beats: ['Spike', 'Sprout', 'Mr. P', 'Belle'], loses: ['Piper', 'Vince', 'Thunder Frogs', 'Mico'], style: '벽 파괴가 핵심. 상대 투척수나 탱커가 숨는 핵심 벽을 첫 로켓/궁극기로 먼저 부숴 전장을 우리 팀 사거리로 여세요.' },
+  { id: 'Piper', ko: '파이퍼', role: '마크스맨', tier: 'B', wr: 49.4, safe: false, beats: ['Brock', 'Spike', 'Emz', 'Colt'], loses: ['Mr. P', 'Edgar', 'Vince', 'Nani'], style: '최대 사거리 유지 + 수풀 매복. 상대가 좁혀오면 밀치기 가젯이나 점프 궁으로 거리를 벌리고 벽 뒤로 빠지세요.' },
+  { id: 'Nani', ko: '나니', role: '마크스맨', tier: 'C', wr: 48.6, safe: false, beats: ['Piper', 'Angelo', 'Brock', 'Mandy'], loses: ['Mr. P', 'Sprout', 'Edgar'], style: '오픈 맵 저격 카운터. 반사 가젯으로 상대 파이퍼·안젤로 한 방을 되돌려주고 피프(궁)로 엄폐 뒤 적을 잡으세요.' },
+  { id: 'Sprout', ko: '스프라웃', role: '아틸러리', tier: 'A', wr: 51.6, safe: false, beats: ['Bo', 'Nani', 'Rico', 'Spike', 'Mr. P'], loses: ['Edgar', 'Mico', 'Melodie', 'Brock', 'Bibi'], style: '벽 튕김 각도로 안전하게 견제하고, 적 탱커/암살자가 들어오려는 통로에 궁극기 풀벽을 세워 시간을 버세요.' },
+  { id: 'Ollie', ko: '올리', role: '탱크', tier: 'A', wr: 52.8, safe: true, beats: ['Bo', 'Mr. P', 'Bibi'], loses: ['Lou', 'Surge', 'Colette'], style: '점프와 매혹(군중제어)으로 상대 진영 한가운데를 흔들며, 보석 캐리어나 거점 주력 딜러를 강제로 끌어내세요.' },
+  { id: 'Damian', ko: '다미안', role: '대미지 딜러', tier: 'B', wr: 51.0, safe: true, beats: ['Bo', 'Tara', 'Spike'], loses: ['Surge', 'Lou', 'Chuck'], style: '좁은 통로·보석 요새/핫존에서 묵직한 지속 딜과 탱킹으로 라인을 버티며 아군과 합을 맞추세요.' },
+  { id: 'Tara', ko: '타라', role: '컨트롤러', tier: 'A', wr: 52.3, safe: false, beats: ['Bibi', 'Jacky', 'El Primo', 'Ollie'], loses: ['Mr. P', 'Amber', 'Bo', 'Sprout'], style: '부시 정찰 가젯과 관통 공격으로 탱커에게서 궁을 모은 뒤, 한타 막판 2~3인 블랙홀로 게임을 뒤집으세요.' },
+  { id: 'Janet', ko: '자넷', role: '마크스맨', tier: 'A', wr: 51.9, safe: true, beats: ['Tara', 'Mr. P', 'Sandy'], loses: ['Piper', 'Brock', 'Hank'], style: '스피커 가젯으로 부시 시야를 계속 밝히고, 젬 그랩 후반엔 젬을 먹은 채 비행 궁으로 확실하게 도주하세요.' },
+  { id: '8-Bit', ko: '8비트', role: '대미지 딜러', tier: 'S', wr: 52.5, safe: true, beats: ['Colette', 'Piper', 'Colt'], loses: ['Nori', 'Melodie', 'Sprout', 'Brock'], style: '터렛은 꺾인 벽 뒤에 숨겨 아군 전체 화력을 펌핑하고, 순간이동 가젯을 금고 폭딜이나 위기 탈출용으로 아껴두세요.' },
+  { id: 'Colt', ko: '콜트', role: '대미지 딜러', tier: 'B', wr: 49.4, safe: true, beats: ['8-Bit', 'Frank', 'El Primo'], loses: ['Nori', 'Melodie', 'Piper'], style: '실버 불릿으로 장애물을 뚫어 사선부터 만들고, 하이스트 금고 직선 라인에서 에임 압박으로 적을 밀어내세요.' },
+  { id: 'Colette', ko: '콜레트', role: '대미지 딜러', tier: 'B', wr: 50.2, safe: true, beats: ['Hank', 'El Primo', 'Jacky', 'Bolt', 'Frank', 'Bibi'], loses: ['8-Bit', 'Mr. P', 'Tick', 'Sprout'], style: '탱커 카운터 겸 하이스트 궁극기 폭딜러. 2평+궁 콤보로 탱커를 즉사시키고 하이퍼차지 궁으로 금고 20% 이상을 깎으세요.' },
+  { id: 'Nita', ko: '니타', role: '대미지 딜러', tier: 'S', wr: 53.0, safe: false, beats: ['Bibi', 'Jacky', 'El Primo'], loses: ['Spike', 'Emz', 'Lou'], style: '벽 끼고 곰을 빨리 소환해 스턴·보호막으로 금고나 브롤볼 라인을 밀어붙이세요.' },
+  { id: 'Ash', ko: '애쉬', role: '탱크', tier: 'S', wr: 53.4, safe: false, beats: ['Mr. P', 'Piper', 'Sprout'], loses: ['Lou', 'Surge', 'Colette', 'Frank'], style: '분노 게이지를 유지한 채 엄폐물 끼고 붙어서 폭딜을 넣고, 쥐 궁극기로 단일 타겟(파이퍼/미스터P) 에임을 낭비시키세요.' },
+  { id: 'Draco', ko: '드라코', role: '탱크', tier: 'B', wr: 50.9, safe: false, beats: ['Bo', 'Bibi', 'Edgar'], loses: ['Lou', 'Surge', 'Colette'], style: '드래곤 변신 전까지 무리하지 말고, 궁극기 활성화 후 1HP 불사 가젯으로 거점을 끝까지 비벼 시간을 버세요.' },
+  { id: 'Kenji', ko: '켄지', role: '어쌔신', tier: 'B', wr: 50.6, safe: false, beats: ['Sprout', 'Dynamike', 'Tick', 'Mr. P'], loses: ['Surge', 'Lou', 'Otis', 'Griff'], style: '대시-베기 리듬과 치유 스타파워로 치고 빠지며, 상대 탄창을 빼고 궁극기 무적 프레임으로 핵심 스킬을 씹으세요.' },
+  { id: 'Pearl', ko: '펄', role: '대미지 딜러', tier: 'A', wr: 51.4, safe: true, beats: ['Edgar', 'Mico', 'Brock', 'Gene'], loses: ['Thunder Frogs', 'Mr. P', 'Sprout'], style: '녹아웃 후반 열기 풀스택 원콤이 핵심. 초반엔 열기를 모으며 버티고 독구름 좁혀질 때 가젯 불화살로 한 명을 바로 지우세요.' },
+  { id: 'Mico', ko: '미코', role: '어쌔신', tier: 'B', wr: 48.9, safe: false, beats: ['Sprout', 'Dynamike', 'Tick', 'Mr. P', 'Brock'], loses: ['Pearl', 'Surge', 'Cordelius', 'Bull'], style: '점프 평타로 투척수·저격수 탄창을 회피하며 압박하고, 3탄창 다 쓰기 전에 1탄창은 도주용으로 남겨두세요.' },
+  { id: 'Angelo', ko: '안젤로', role: '마크스맨', tier: 'A', wr: 52.4, safe: true, beats: ['Brock', 'Spike', 'Emz'], loses: ['Mr. P', 'Vince', 'Nani', 'Edgar'], style: '풀차지 1발 압박력이 엄청납니다. 물 지형이 있는 맵에선 물 위에서 포지션을 잡아 근접 접근을 차단하세요.' },
+  { id: 'Gus', ko: '거스', role: '서포터', tier: 'C', wr: 48.0, safe: true, beats: ['Edgar', 'Mortis', 'Piper'], loses: ['Mr. P', 'Sprout', 'Belle'], style: '넓은 투사체로 미드 시야를 잡고, 보호막 궁극기는 아군 돌진 캐리어나 암살자에게 물렸을 때 바로 씌워 역관광을 내세요.' },
+  { id: 'Gray', ko: '그레이', role: '서포터', tier: 'A', wr: 50.4, safe: true, beats: ['Tick', 'Sprout', 'Dynamike'], loses: ['Mr. P', 'Edgar', 'Spike'], style: '벽 뒤 적을 지팡이 가젯으로 끌어와 끊고, 차원문 궁극기로 아군 탱커(행크/잭키)를 바로 상대 진영에 배달하세요.' },
+  { id: 'Gene', ko: '진', role: '컨트롤러', tier: 'C', wr: 46.4, safe: true, beats: ['Piper', 'Belle', 'Brock'], loses: ['Mr. P', 'Sprout', 'Tara'], style: '녹아웃/바운티에서 스플릿 샷으로 회복을 끊다가, 막판에 풀차지 그랩 한 번으로 게임을 끝내세요.' },
+  { id: 'Najia', ko: '나지아', role: '마크스맨', tier: 'B', wr: 49.2, safe: true, beats: ['Piper', 'Brock', 'Angelo'], loses: ['Mr. P', 'Edgar', 'Melodie'], style: '원거리 사거리 싸움과 교전 유지력이 좋아 별내림/바운티 조합에서 서브 딜러로 안정적입니다.' },
+  { id: 'Larry & Lawrie', ko: '래리&로리', role: '아틸러리', tier: 'A', wr: 51.1, safe: false, beats: ['Lou', 'Emz', 'Bo', 'Sprout'], loses: ['Edgar', 'Mico', 'Melodie'], style: '벽 너머 2타 폭발로 거점을 지우고, 암살자가 붙으면 로리를 몸 앞에 소환해 대미지를 분산시키세요.' },
+  { id: 'Barley', ko: '발리', role: '아틸러리', tier: 'B', wr: 50.0, safe: false, beats: ['Bo', 'Emz', 'Lou', '8-Bit'], loses: ['Edgar', 'Mico', 'Melodie', 'Mortis'], style: '오픈 비즈니스 등 벽 뒤에서 길목마다 장판을 깔아 상대가 존에 발을 못 붙이게 하세요.' },
+  { id: 'Tick', ko: '틱', role: '아틸러리', tier: 'C', wr: 47.8, safe: false, beats: ['Sprout', 'Piper', '8-Bit'], loses: ['Edgar', 'Mico', 'Mortis', 'Bibi', 'Melodie'], style: '바운티·불의 고리에서 지뢰로 전진을 막고, 머리는 돌진기가 빠진 적에게 던지거나 생존용으로 아끼세요.' },
+  { id: 'Jessie', ko: '제시', role: '컨트롤러', tier: 'A', wr: 52.0, safe: false, beats: ['Nita', 'Bo', 'Emz'], loses: ['Chuck', 'Nori', 'Sprout', 'Brock'], style: '스크래피 포탑을 거점 모서리 벽 뒤에 깔아 상대가 탄창을 포탑에 낭비하게 만드세요.' },
+  { id: 'Amber', ko: '앰버', role: '컨트롤러', tier: 'B', wr: 49.4, safe: true, beats: ['Tara', 'Mr. P', 'Bo', 'Sandy'], loses: ['Piper', 'Brock', 'Hank', 'Lou'], style: '부시를 기름으로 태워 지우고, 자동에임 대신 길목을 끊는 무빙 에임으로 탄약을 아껴 쓰세요.' },
+  { id: 'Chester', ko: '체스터', role: '대미지 딜러', tier: 'A', wr: 50.2, safe: true, beats: ['Edgar', 'Mortis', 'El Primo', 'Bibi'], loses: ['Piper', 'Brock', 'Mr. P'], style: '3·4방울 탄창을 장전해 둔 상태로 암살자/탱커 접근을 억제하고, 스턴/폭탄 궁으로 변수를 만드세요.' },
+  { id: 'Lou2', skip: true },
+  { id: 'Sam', ko: '샘', role: '어쌔신', tier: 'D', wr: 46.5, safe: false, beats: ['Sprout', 'Mr. P', 'Piper'], loses: ['Surge', 'Lou', 'Spike', 'Emz'], style: '핀볼의 꿈 등 벽이 가까운 맵에서 너클을 벽에 꽂아 바로 주우며 회복과 이속으로 라인을 압박하세요.' },
+  { id: 'Trunk', ko: '트렁크', role: '탱크', tier: 'A', wr: 53.0, safe: false, beats: ['Bo', 'Bibi', 'Juju'], loses: ['Lou', 'Surge', 'Colette'], style: '핫존 평행선 등 좁은 거점 교전에서 높은 체력과 근접 장악력으로 버텨 점수를 채우세요.' },
+  { id: 'Willow', ko: '윌로우', role: '아틸러리', tier: 'S', wr: 52.8, safe: false, beats: ['Bibi', 'Frank', 'El Primo'], loses: ['Edgar', 'Mico', 'Melodie'], style: '독 데미지로 회복을 막고, 브롤볼에선 공 잡은 적을 지배해 자살골/역패스를 유도하세요.' },
+  { id: 'Doug', ko: '더그', role: '서포터', tier: 'A', wr: 51.3, safe: false, beats: ['Edgar', 'Mortis', 'Jacky'], loses: ['Emz', 'Lou', 'Spike', 'Piper'], style: '부활 핫도그는 나 자신이나 앞선 탱커(행크/비비)에게 줘서 상대 궁극기를 빼며 거점을 억지로 밀어내세요.' },
+  { id: 'R-T', ko: 'R-T', role: '대미지 딜러', tier: 'B', wr: 49.4, safe: true, beats: ['Edgar', 'Mico', 'Melodie', 'Jacky'], loses: ['Mr. P', 'Sprout', 'Piper'], style: '평행선처럼 거점이 나뉜 맵에서 본체와 하체를 찢어 두 거점을 동시에 수비하고 암살자를 즉사시키세요.' },
+  { id: 'Lou3', skip: true },
+  { id: 'Lou4', skip: true },
+  { id: 'Gale', ko: '게일', role: '컨트롤러', tier: 'C', wr: 48.4, safe: true, beats: ['Edgar', 'Melodie', 'El Primo', 'Bibi', 'Mortis'], loses: ['Piper', 'Brock', 'Mr. P', 'Sprout'], style: '순수 안티다이브 픽. 회오리 가젯과 궁극기로 상대 근접 돌진 조합을 아예 못 들어오게 밀어내세요.' },
+  { id: 'Cordelius', ko: '코델리우스', role: '어쌔신', tier: 'D', wr: 45.9, safe: false, beats: ['Chuck', 'Melodie', 'Frank', 'Hank'], loses: ['Surge', 'Spike', 'Lou'], style: '그림자 영역으로 상대 에이스(하이퍼차지 켠 적, 공 잡은 적, 척)를 데려가 1:1로 묶어두세요.' },
+  { id: 'Mortis', ko: '모티스', role: '어쌔신', tier: 'A', wr: 50.4, safe: false, beats: ['Tick', 'Sprout', 'Dynamike', 'Mr. P'], loses: ['Surge', 'Chester', 'Jacky', 'Otis', 'Gale'], style: '상대에 탱커나 샷건/CC가 없을 때만 막픽으로 꺼내고, 박쥐 궁극기를 최소 2명 이상에게 맞춰 흡혈로 버티세요.' },
+  { id: 'Leon', ko: '레온', role: '어쌔신', tier: 'B', wr: 49.5, safe: false, beats: ['Piper', 'Vince', 'Brock', 'Sprout'], loses: ['Bo', 'Tara', 'Spike', 'Gene'], style: '은신처/바운티에서 은신으로 뒷라인을 자르고 막대사탕 가젯으로 아군 저격수 시야를 숨겨주세요.' },
+  { id: 'Sandy', ko: '샌디', role: '컨트롤러', tier: 'C', wr: 48.6, safe: true, beats: ['Bo', 'Spike', 'Tara'], loses: ['Hank', 'Piper', 'Emz'], style: '이중 훔치기·결투의 딱정벌레에서 모래폭풍을 중앙에 깔아 팀 전체가 은신 우위로 거점을 먹게 하세요.' },
+  { id: 'Griff', ko: '그리프', role: '컨트롤러', tier: 'C', wr: 47.9, safe: true, beats: ['El Primo', 'Jacky', 'Rosa', 'Frank'], loses: ['Piper', 'Brock', 'Sprout'], style: '돼지저금통 가젯으로 부시/벽을 시원하게 깨고, 근접 탱커가 붙으면 영수증 폭탄 궁으로 순삭하세요.' },
+  { id: 'Carl', ko: '칼', role: '대미지 딜러', tier: 'B', wr: 49.6, safe: true, beats: ['Mr. P', 'Sprout', 'Brock'], loses: ['Lou', 'Surge', 'El Primo', 'Colette'], style: '날아가는 갈고리로 레이어 케이크/젬 그랩에서 킬각을 보고, 상대에 끊는 스킬(CC)이 없을 때 회전 궁으로 들어가세요.' }
+].filter(b => !b.skip);
+
+const BRAWLER_MAP = Object.fromEntries(BRAWLERS.map(b => [b.id, b]));
+// 만렙 기준 추천 [스타파워, 가젯] (기어는 개인 취향)
+const BUILDS = {
+  'Chuck': ['티켓 한 장 더', '우회로'],
+  'Mr. P': ['짐 싣기', '포터 지원군'],
+  'Bo': ['올가미 곰 (부시: 독수리의 눈)', '슈퍼 토템'],
+  'Bolt': ['생존/기동 강화 스타파워', '돌진/방어 보조 가젯'],
+  'Hank': ['터지기 직전', '바리케이드'],
+  'Bibi': ['홈런', '비타민 부스터'],
+  'Edgar': ['하드 랜딩', '날아오르자'],
+  'Melodie': ['빠른 비트', '음표의 조화'],
+  'Surge': ['업그레이드 고정', '전력 방패'],
+  'Juju': ['수호령 그레고리', '엘리멘탈리스트'],
+  'Thunder Frogs': ['교전 범위/딜 강화 스타파워', '거리 조절 유틸 가젯'],
+  'Nori': ['화력/지속딜 강화 스타파워', '라인 압박 가젯'],
+  'Vince': ['사거리/포킹 강화 스타파워', '견제/생존 보조 가젯'],
+  'Lou': ['저체온증', '크라이오 시럽'],
+  'Emz': ['안티 팬', '프렌드존'],
+  'Spike': ['커브볼', '라이프 플랜트'],
+  'Jacky': ['튼튼한 헬멧', '압축 공기 증폭기'],
+  'El Primo': ['유성 러시', '수플렉스 보충'],
+  'Rosa': ['식물의 삶', '가시 덤불'],
+  'Rico': ['슈퍼 통통', '탱탱볼 성'],
+  'Brock': ['더 많은 로켓', '로켓 레이스'],
+  'Piper': ['매복', '오토 에이머'],
+  'Nani': ['자동 초점', '반사의 거울'],
+  'Sprout': ['과성장', '정원용 잔디 깎기'],
+  'Ollie': ['레네게이드', '올 업'],
+  'Damian': ['라인 유지/딜 강화 스타파워', '교전 보조 가젯'],
+  'Tara': ['치유의 그림자', '심령술 구슬'],
+  'Janet': ['무대 조망', '드롭 더 베이스'],
+  '8-Bit': ['부스트 부스터', '치트 카트리지'],
+  'Colt': ['매그넘 스페셜', '실버 불릿'],
+  'Colette': ['대량 세금', '나도 있어!'],
+  'Nita': ['곰과 나', '곰 발톱'],
+  'Ash': ['분노의 일격', '진정제'],
+  'Draco': ['파쇄', '최후의 저항'],
+  'Kenji': ['공부의 길', '호소미'],
+  'Pearl': ['열 보존', '과열'],
+  'Mico': ['원숭이 사업', '비명'],
+  'Angelo': ['강화', '쏘고 날기'],
+  'Gus': ['영혼 폭발', '영혼 터뜨리기'],
+  'Gray': ['가짜 부상', '지팡이'],
+  'Gene': ['마법의 안개', '램프 폭발'],
+  'Najia': ['사거리/명중 강화 스타파워', '견제/거리 유지 가젯'],
+  'Larry & Lawrie': ['프로토콜: 보호', '교체 명령'],
+  'Barley': ['유독성', '끈적이는 시럽 믹서'],
+  'Tick': ['오토매틱 리로드', '최후의 저항'],
+  'Jessie': ['에너자이저', '스파크 플러그'],
+  'Amber': ['야생 불꽃', '춤추는 불꽃'],
+  'Chester': ['벨 오 매니아', '사탕 콩'],
+  'Sam': ['충전 회수', '자석 필드'],
+  'Trunk': ['생존/방어 강화 스타파워', '돌진/CC 보조 가젯'],
+  'Willow': ['강박', '다이브'],
+  'Doug': ['셀프 서비스', '더블 소시지'],
+  'R-T': ['빠른 수학', '핵'],
+  'Gale': ['매서운 눈', '트위스터'],
+  'Cordelius': ['버섯 왕국', '독버섯'],
+  'Mortis': ['돌진', '생존의 삽'],
+  'Leon': ['은신 치유', '막대 사탕 드롭'],
+  'Sandy': ['거친 모래', '달콤한 꿈'],
+  'Griff': ['업무 효율', '돼지저금통'],
+  'Carl': ['보호의 회오리', '플라잉 훅']
+};
+
+// State
+const LS_KEY_MAP = 'brawl_draft_map_v1';
+const LS_KEY_TURN = 'brawl_draft_turn_v1';
+const LS_KEY_RANK = 'brawl_draft_rank_v1';
+
+let state = {
+  mode: 'gem',
+  mapId: localStorage.getItem(LS_KEY_MAP) || 'double-swoosh',
+  turn: localStorage.getItem(LS_KEY_TURN) || 'early',
+  rank: localStorage.getItem(LS_KEY_RANK) || 'mid',
+  bans: [],
+  allies: [],
+  enemies: [],
+  modalTarget: null, // { type: 'ban'|'ally'|'enemy', index }
+  roleFilter: '전체',
+  search: ''
+};
+
+// Ensure mode matches saved mapId
+const initMap = MAPS.find(m => m.id === state.mapId) || MAPS[0];
+state.mode = initMap.mode;
+state.mapId = initMap.id;
+
+function renderModes() {
+  const el = document.getElementById('modeTabs');
+  el.innerHTML = MODES.map(m =>
+    `<button class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${m.id}">${m.name}</button>`
+  ).join('');
+  el.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      state.mode = btn.dataset.mode;
+      const firstMap = MAPS.find(x => x.mode === state.mode);
+      if (firstMap) {
+        state.mapId = firstMap.id;
+        localStorage.setItem(LS_KEY_MAP, state.mapId);
+      }
+      renderAll();
+    };
+  });
+}
+
+function renderMaps() {
+  const el = document.getElementById('mapGrid');
+  const list = MAPS.filter(m => m.mode === state.mode);
+  el.innerHTML = list.map(m => `
+    <button class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${m.id}">
+      <div class="map-name">${m.ko}</div>
+      <div class="map-en">${m.en}</div>
+    </button>
+  `).join('');
+  el.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      state.mapId = btn.dataset.id;
+      localStorage.setItem(LS_KEY_MAP, state.mapId);
+      renderAll();
+    };
+  });
+
+  const cur = MAPS.find(m => m.id === state.mapId);
+  const topKo = cur.top.slice(0, 4).map(id => BRAWLER_MAP[id]?.ko || id).join(' · ');
+  document.getElementById('mapInfoBar').innerHTML = `
+    <div><strong>메타 핵심:</strong> ${topKo}</div>
+    <div style="color:var(--muted)">${cur.desc}</div>
+  `;
+}
+
+function renderControls() {
+  document.querySelectorAll('#turnSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.turn === state.turn);
+    b.onclick = () => {
+      state.turn = b.dataset.turn;
+      localStorage.setItem(LS_KEY_TURN, state.turn);
+      renderAll();
+    };
+  });
+  document.querySelectorAll('#rankSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.rank === state.rank);
+    b.onclick = () => {
+      state.rank = b.dataset.rank;
+      localStorage.setItem(LS_KEY_RANK, state.rank);
+      renderAll();
+    };
+  });
+}
+
+function renderSlots() {
+  // Bans (up to 6)
+  const banEl = document.getElementById('banSlots');
+  const banCount = state.bans.length;
+  document.getElementById('banCount').textContent = `${banCount}/6`;
+  let banHtml = state.bans.map((id, i) => `
+    <button class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${BRAWLER_MAP[id]?.ko || id} <span class="x">✕</span></button>
+  `).join('');
+  if (banCount < 6) {
+    banHtml += `<button class="slot-chip" data-act="add-ban">+ 밴 추가</button>`;
+  }
+  banEl.innerHTML = banHtml;
+
+  // Quick ban suggestions for current map
+  const cur = MAPS.find(m => m.id === state.mapId);
+  const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+  const qb = document.getElementById('quickBans');
+  const availBans = cur.bans.filter(id => !used.has(id));
+  qb.innerHTML = availBans.length && state.bans.length < 6
+    ? `<span style="font-size:11px;color:var(--muted);align-self:center;">추천 밴:</span>` +
+      availBans.map(id => `<button class="quick-tag" data-qban="${id}">+ ${BRAWLER_MAP[id]?.ko || id}</button>`).join('')
+    : '';
+
+  // Allies (max 2)
+  const allyEl = document.getElementById('allySlots');
+  document.getElementById('allyCount').textContent = `${state.allies.length}/2`;
+  let allyHtml = state.allies.map((id, i) => `
+    <button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${BRAWLER_MAP[id]?.ko || id} <span class="x">✕</span></button>
+  `).join('');
+  if (state.allies.length < 2) {
+    allyHtml += `<button class="slot-chip" data-act="add-ally">+ 아군 선택</button>`;
+  }
+  allyEl.innerHTML = allyHtml;
+
+  // Enemies (max 3)
+  const enemyEl = document.getElementById('enemySlots');
+  document.getElementById('enemyCount').textContent = `${state.enemies.length}/3`;
+  let enemyHtml = state.enemies.map((id, i) => `
+    <button class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${BRAWLER_MAP[id]?.ko || id} <span class="x">✕</span></button>
+  `).join('');
+  if (state.enemies.length < 3) {
+    enemyHtml += `<button class="slot-chip" data-act="add-enemy">+ 상대 선택</button>`;
+  }
+  enemyEl.innerHTML = enemyHtml;
+
+  // Bind events
+  document.querySelectorAll('[data-act="rm-ban"]').forEach(b => b.onclick = () => { state.bans.splice(+b.dataset.i, 1); renderAll(); });
+  document.querySelectorAll('[data-act="rm-ally"]').forEach(b => b.onclick = () => { state.allies.splice(+b.dataset.i, 1); renderAll(); });
+  document.querySelectorAll('[data-act="rm-enemy"]').forEach(b => b.onclick = () => { state.enemies.splice(+b.dataset.i, 1); renderAll(); });
+  document.querySelectorAll('[data-act="add-ban"]').forEach(b => b.onclick = () => openModal('ban'));
+  document.querySelectorAll('[data-act="add-ally"]').forEach(b => b.onclick = () => openModal('ally'));
+  document.querySelectorAll('[data-act="add-enemy"]').forEach(b => b.onclick = () => openModal('enemy'));
+  document.querySelectorAll('[data-qban]').forEach(b => b.onclick = () => {
+    if (state.bans.length < 6) { state.bans.push(b.dataset.qban); renderAll(); }
+  });
+}
+
+function scoreBrawler(b, curMap) {
+  let score = (b.wr - 47) * 4.5; // base winrate weight
+  const reasons = [];
+  const warns = [];
+
+  // Map affinity
+  const topIdx = curMap.top.indexOf(b.id);
+  if (topIdx === 0) { score += 28; reasons.push(`${curMap.ko} 1티어 승률`); }
+  else if (topIdx === 1 || topIdx === 2) { score += 22; reasons.push(`${curMap.ko} TOP 3 메타픽`); }
+  else if (topIdx >= 3) { score += 15; reasons.push(`${curMap.ko} 주력 메타픽`); }
+
+  // Mode/Tag synergy
+  if (curMap.tags.includes('tank') && b.role === '탱크') score += 6;
+  if (curMap.tags.includes('sniper') && b.role === '마크스맨') score += 7;
+  if (curMap.tags.includes('walled') && b.role === '아틸러리') score += 6;
+  if (curMap.tags.includes('heist_dps') && ['Nori','8-Bit','Colt','Melodie','Chuck','Colette','Nita'].includes(b.id)) score += 10;
+
+  // Turn safety
+  if (state.turn === 'early') {
+    if (b.safe) { score += 9; reasons.push('선픽 안정감 높음'); }
+    else { score -= 8; warns.push('선픽 시 카운터 주의'); }
+  } else {
+    if (!b.safe && state.enemies.length > 0) score += 4;
+  }
+
+  // High rank adjustment
+  if (state.rank === 'high') {
+    if (['Chuck', 'Hank', 'Mr. P', 'Juju', 'Vince', 'Thunder Frogs', 'Lou'].includes(b.id)) score += 5;
+    if (b.id === 'Edgar' && state.turn === 'early') score -= 12;
+  }
+
+  // Counter against enemies
+  state.enemies.forEach(eid => {
+    const eb = BRAWLER_MAP[eid];
+    if (!eb) return;
+    if (b.beats.includes(eid)) {
+      score += 17;
+      reasons.push(`${eb.ko} 하드 카운터`);
+    }
+    if (b.loses.includes(eid)) {
+      score -= 19;
+      warns.push(`${eb.ko} 상성 불리`);
+    }
+  });
+
+  // Synergy with allies & Best trio
+  if (curMap.trio.includes(b.id)) {
+    const allyInTrio = state.allies.filter(aid => curMap.trio.includes(aid)).length;
+    if (allyInTrio > 0) {
+      score += 14 * allyInTrio;
+      reasons.push('이 맵 최고 승률 트리오 시너지');
+    }
+  }
+
+  // Role balance check with allies
+  const allyRoles = state.allies.map(aid => BRAWLER_MAP[aid]?.role);
+  if (allyRoles.includes(b.role) && (b.role === '아틸러리' || b.role === '마크스맨' || b.role === '탱크')) {
+    score -= 9;
+    warns.push(`아군과 ${b.role} 역할 중복`);
+  } else if (state.allies.length > 0 && !allyRoles.includes(b.role)) {
+    score += 4;
+  }
+
+  // Custom tactical note combining enemy matchup
+  let tactic = b.style;
+  if (state.enemies.length > 0) {
+    const countered = state.enemies.filter(eid => b.beats.includes(eid)).map(eid => BRAWLER_MAP[eid]?.ko);
+    if (countered.length > 0) {
+      tactic = `상대 ${countered.join('·')} 담당 마크: ` + tactic;
+    }
+  }
+
+  return { b, score, reasons: [...new Set(reasons)], warns: [...new Set(warns)], tactic };
+}
+
+function renderRecommendations() {
+  const curMap = MAPS.find(m => m.id === state.mapId);
+  const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+
+  const candidates = BRAWLERS
+    .filter(b => !used.has(b.id))
+    .map(b => scoreBrawler(b, curMap))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+
+  const ctxParts = [`${curMap.ko}`];
+  if (state.enemies.length) ctxParts.push(`상대 ${state.enemies.length}명 반영`);
+  if (state.allies.length) ctxParts.push(`아군 ${state.allies.length}명 시너지`);
+  ctxParts.push(state.turn === 'early' ? '선픽 기준' : '후픽 카운터 기준');
+  document.getElementById('recContext').textContent = ctxParts.join(' · ');
+
+  const recEl = document.getElementById('recList');
+  recEl.innerHTML = candidates.map((item, idx) => {
+    const { b, score, reasons, warns, tactic } = item;
+    const fitPct = Math.min(99, Math.max(52, Math.round(score + 20)));
+    const reasonTags = reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${r}</span>`).join('');
+    const warnTags = warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${w}</span>`).join('');
+    return `
+      <div class="rec-card ${idx === 0 ? 'top1' : ''}">
+        <div class="rec-top">
+          <div class="rec-name-wrap">
+            <div class="rec-rank">${idx + 1}</div>
+            <div class="rec-name">${b.ko}</div>
+            <span class="rec-role">${b.role} · ${b.tier}</span>
+          </div>
+          <div class="rec-score">추천도 ${fitPct}%</div>
+        </div>
+        <div class="rec-reasons">
+          ${reasonTags || `<span class="reason-pill">기본 승률 ${b.wr}%</span>`}
+          ${warnTags}
+        </div>
+        <div class="build-row">
+          <span class="build-pill"><b>스타파워</b> ${(BUILDS[b.id] || ['추천 스타파워', '추천 가젯'])[0]}</span>
+          <span class="build-pill"><b>가젯</b> ${(BUILDS[b.id] || ['추천 스타파워', '추천 가젯'])[1]}</span>
+        </div>
+        <div class="playstyle-box">
+          <div class="ps-title">플레이스타일 제안 (만렙 기준 · 기어 자유)</div>
+          <div>${tactic}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const trioNames = curMap.trio.map(id => BRAWLER_MAP[id]?.ko || id).join(' · ');
+  document.getElementById('trioBox').innerHTML = `
+    <strong>🏆 ${curMap.ko} 추천 3인 조합:</strong> ${trioNames}
+    <div style="color:var(--muted);margin-top:2px;">최근 경쟁전 통계에서 승률이 가장 높게 나온 조합이에요. 밴이 안 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
+  `;
+}
+
+// Modal logic
+function openModal(targetType) {
+  state.modalTarget = targetType;
+  state.search = '';
+  state.roleFilter = '전체';
+  document.getElementById('searchInput').value = '';
+  const titles = { ban: '🚫 밴 브롤러 선택', ally: '🟦 아군 픽 선택', enemy: '🟥 상대 픽 선택' };
+  document.getElementById('modalTitle').textContent = titles[targetType];
+  renderModalContent();
+  document.getElementById('modalBackdrop').classList.add('open');
+  setTimeout(() => document.getElementById('searchInput').focus(), 60);
+}
+
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.remove('open');
+}
+
+function renderModalContent() {
+  const rf = document.getElementById('roleFilters');
+  rf.innerHTML = ROLES.map(r =>
+    `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${r}">${r}</button>`
+  ).join('');
+  rf.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => { state.roleFilter = btn.dataset.role; renderModalContent(); };
+  });
+
+  const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+  const q = state.search.trim().toLowerCase();
+  const curMap = MAPS.find(m => m.id === state.mapId);
+
+  const list = BRAWLERS.filter(b => {
+    if (state.roleFilter !== '전체' && b.role !== state.roleFilter) return false;
+    if (q && !b.ko.toLowerCase().includes(q) && !b.id.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => {
+    const aMap = curMap.top.includes(a.id) ? 1 : 0;
+    const bMap = curMap.top.includes(b.id) ? 1 : 0;
+    if (aMap !== bMap) return bMap - aMap;
+    return b.wr - a.wr;
+  });
+
+  const grid = document.getElementById('brawlerGrid');
+  grid.innerHTML = list.map(b => {
+    const isUsed = used.has(b.id);
+    const isMapTop = curMap.top.includes(b.id);
+    return `
+      <button class="b-item ${isUsed ? 'disabled' : ''}" data-id="${b.id}">
+        <div class="b-name">${b.ko}</div>
+        <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${isMapTop ? '★맵추천' : b.role} · ${b.tier}</div>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.id;
+      if (state.modalTarget === 'ban' && state.bans.length < 6) state.bans.push(id);
+      if (state.modalTarget === 'ally' && state.allies.length < 2) state.allies.push(id);
+      if (state.modalTarget === 'enemy' && state.enemies.length < 3) state.enemies.push(id);
+      closeModal();
+      renderAll();
+    };
+  });
+}
+
+document.getElementById('searchInput').oninput = (e) => {
+  state.search = e.target.value;
+  renderModalContent();
+};
+document.getElementById('btnCloseModal').onclick = closeModal;
+document.getElementById('modalBackdrop').onclick = (e) => {
+  if (e.target.id === 'modalBackdrop') closeModal();
+};
+document.getElementById('btnReset').onclick = () => {
+  state.bans = [];
+  state.allies = [];
+  state.enemies = [];
+  renderAll();
+};
+
+function renderAll() {
+  renderModes();
+  renderMaps();
+  renderControls();
+  renderSlots();
+  renderRecommendations();
+}
+
+renderAll();
+</script>
+</body>
+</html>

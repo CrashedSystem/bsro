@@ -1277,7 +1277,7 @@ function renderRecommendations() {
   recEl.innerHTML = candidates.map((item, idx) => {
     const { b, score, reasons, warns, tactic } = item;
     // 점수 상한이 커져(지형 가점/감점) 상위 카드가 99%로 뭉개지지 않도록 표시 스케일만 조정
-    const fitPct = Math.min(99, Math.max(52, Math.round(52 + score * 0.52)));
+    const fitPct = Math.min(99, Math.max(52, Math.round(52 + score * 0.42)));
     const reasonTags = reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${r}</span>`).join('');
     const warnTags = warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${w}</span>`).join('');
     return `

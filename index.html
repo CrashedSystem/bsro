@@ -142,15 +142,23 @@
     gap: 12px;
   }
   .col { min-width: 0; max-width: 100%; }
+
+  /* 좁은 화면(플로팅·폰): 컬럼 래퍼를 풀어(display:contents) 카드를 한 줄로 세우고
+     순서만 맵 → 추천 → 밴픽 입력으로 바꾼다. 추천 카드가 스크롤 없이 먼저 보이게. */
+  .col-left, .col-right { display: contents; }
+  .map-card { order: 1; }
+  .rec-card { order: 2; }
+  .draft-card { order: 3; }
+
+  /* 넓은 화면: 왼쪽(맵·입력) / 오른쪽(추천) 2단 */
   @media (min-width: 820px) {
     .layout {
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      grid-template-areas: "map rec" "draft rec";
       align-items: start;
     }
-    .map-card { grid-area: map; }
-    .rec-card { grid-area: rec; }
-    .draft-card { grid-area: draft; }
+    .col-left, .col-right { display: block; }
+    .col-left > .card + .card { margin-top: 12px; }
+    .map-card, .rec-card, .draft-card { order: 0; }
   }
 
   .card {
@@ -601,58 +609,62 @@
   </section>
 
   <div class="layout">
-    <!-- 1. 맵 -->
-    <section class="card map-card">
-      <div class="sec-head">
-        <div class="sec-title">🗺️ 1. 맵</div>
-        <div class="sec-sub">시즌 24개 공식 풀</div>
-      </div>
-      <div class="mode-tabs" id="modeTabs"></div>
-      <div class="map-grid" id="mapGrid"></div>
-      <div class="map-info-bar" id="mapInfoBar"></div>
-    </section>
-
-    <!-- 3. 추천 (플로팅 창에서도 위쪽에 바로 보이도록 맵 다음에 둔다) -->
-    <section class="card rec-card">
-      <div class="sec-head">
-        <div class="sec-title">🎯 2. 최적 픽</div>
-        <div class="sec-sub" id="recContext">전체 109종</div>
-      </div>
-      <div class="fact-line" id="factLine"></div>
-      <div class="rec-list" id="recList"></div>
-      <div class="trio-box" id="trioBox"></div>
-    </section>
-
-    <!-- 2. 밴픽 입력 -->
-    <section class="card draft-card">
-      <div class="sec-head">
-        <div class="sec-title">⚔️ 3. 밴픽 입력</div>
-        <div class="sec-sub">슬롯을 눌러 선택</div>
-      </div>
-      <div class="controls-row">
-        <div class="seg" id="phaseSeg">
-          <button data-phase="early" class="active">선픽 1~2</button>
-          <button data-phase="mid">일반 3~4</button>
-          <button data-phase="late">막픽 5~6</button>
+    <div class="col col-left">
+      <!-- 1. 맵 -->
+      <section class="card map-card">
+        <div class="sec-head">
+          <div class="sec-title">🗺️ 1. 맵</div>
+          <div class="sec-sub">시즌 24개 공식 풀</div>
         </div>
-      </div>
+        <div class="mode-tabs" id="modeTabs"></div>
+        <div class="map-grid" id="mapGrid"></div>
+        <div class="map-info-bar" id="mapInfoBar"></div>
+      </section>
 
-      <div class="draft-group">
-        <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
-        <div class="slots-row" id="banSlots"></div>
-        <div class="ban-box" id="banBox"></div>
-      </div>
+      <!-- 3. 밴픽 입력 (넓은 화면: 맵 아래 / 플로팅: 추천 아래) -->
+      <section class="card draft-card">
+        <div class="sec-head">
+          <div class="sec-title">⚔️ 3. 밴픽 입력</div>
+          <div class="sec-sub">슬롯을 눌러 선택</div>
+        </div>
+        <div class="controls-row">
+          <div class="seg" id="phaseSeg">
+            <button data-phase="early" class="active">선픽 1~2</button>
+            <button data-phase="mid">일반 3~4</button>
+            <button data-phase="late">막픽 5~6</button>
+          </div>
+        </div>
 
-      <div class="draft-group">
-        <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span id="allyCount">0/2</span></div>
-        <div class="slots-row" id="allySlots"></div>
-      </div>
+        <div class="draft-group">
+          <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
+          <div class="slots-row" id="banSlots"></div>
+          <div class="ban-box" id="banBox"></div>
+        </div>
 
-      <div class="draft-group" style="margin-bottom:0;">
-        <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span id="enemyCount">0/3</span></div>
-        <div class="slots-row" id="enemySlots"></div>
-      </div>
-    </section>
+        <div class="draft-group">
+          <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span id="allyCount">0/2</span></div>
+          <div class="slots-row" id="allySlots"></div>
+        </div>
+
+        <div class="draft-group" style="margin-bottom:0;">
+          <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span id="enemyCount">0/3</span></div>
+          <div class="slots-row" id="enemySlots"></div>
+        </div>
+      </section>
+    </div><!-- /col-left -->
+
+    <div class="col col-right">
+      <!-- 2. 최적 픽 — 플로팅 창에서는 order 로 맵 바로 다음에 온다 -->
+      <section class="card rec-card">
+        <div class="sec-head">
+          <div class="sec-title">🎯 2. 최적 픽</div>
+          <div class="sec-sub" id="recContext">전체 109종</div>
+        </div>
+        <div class="fact-line" id="factLine"></div>
+        <div class="rec-list" id="recList"></div>
+        <div class="trio-box" id="trioBox"></div>
+      </section>
+    </div><!-- /col-right -->
   </div>
 
   <div class="hint-bar" id="hintBar">

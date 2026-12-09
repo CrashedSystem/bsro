@@ -103,7 +103,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
     /* 화면 폭 끝까지 — wrap 이 가운데 정렬이라 양쪽으로 빼 준다 */
     margin: 0 calc(50% - 50vw) 24px;
-    padding: 10px max(var(--pad), calc((100vw - var(--pagew)) / 2 + var(--pad)));
+    padding: 6px max(var(--pad), calc((100vw - var(--pagew)) / 2 + var(--pad)));
     background: rgba(22, 22, 24, 0.78);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
@@ -124,7 +124,7 @@
   .head-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
   .ico-btn {
     display: inline-flex; align-items: center; gap: 6px;
-    min-height: 36px; padding: 0 10px;
+    min-height: 44px; padding: 0 10px;   /* iOS 내비게이션 바 버튼 높이 */
     background: transparent; color: var(--label-2);
     border: 0; border-radius: 10px;
     font: inherit; font-size: 13px; font-weight: 500;
@@ -432,7 +432,7 @@
     flex: 1 1 0; min-width: 0;
     border: 0; background: transparent; color: var(--label);
     font: inherit; font-size: 13px; font-weight: 500;
-    min-height: 30px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+    min-height: 32px; padding: 0 10px; border-radius: 8px; cursor: pointer;   /* iOS 세그먼트 높이 */
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: background 0.18s var(--ease), box-shadow 0.18s var(--ease);
   }
@@ -505,7 +505,7 @@
   .rec-score .rs-v { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .rec-ban {
     background: var(--fill); color: var(--label-2); border: 0; border-radius: 999px;
-    font: inherit; font-size: 12px; font-weight: 600; padding: 5px 12px; min-height: 26px;
+    font: inherit; font-size: 12px; font-weight: 600; padding: 5px 12px; min-height: 30px;
     cursor: pointer; white-space: nowrap;
   }
   .rec-ban:active { background: var(--fill-2); color: var(--label); }

@@ -570,7 +570,8 @@
   // ── PWA ─────────────────────────────────────────────────────────────────
   function setupPWA() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // updateViaCache:'none' — sw.js 자체를 HTTP 캐시에 물리지 않아 업데이트 확인이 즉시 된다
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
     }
     let deferred = null;
     const install = $('btnInstall');

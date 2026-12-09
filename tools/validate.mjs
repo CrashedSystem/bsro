@@ -114,7 +114,7 @@ ok(!/(href|src)="\/(?!\/)/.test(html.replace(/\/\/bsro-api/g, '')), 'index.html 
 
 const app = read('app.js');
 ok(app.includes("'./data/meta.json'"), 'app.js 가 상대 경로로 meta.json 을 부르지 않음');
-ok(/register\('sw\.js'\)/.test(app), 'app.js 가 sw.js 를 등록하지 않음');
+ok(/register\('sw\.js'/.test(app), 'app.js 가 sw.js 를 등록하지 않음');
 ok(/POOL_MIN_POWER = 11/.test(app), 'app.js 에 11레벨 강제 상수 없음');
 ok(/bsro-api/.test(app), 'app.js 에 bsro-api 기본 주소 없음');
 

@@ -72,6 +72,10 @@ node tools/build-meta.mjs   # Draft Lookout + 초상화로 meta.json 재생성
 python3 -m http.server 8000 # 로컬 확인 → http://localhost:8000
 ```
 
+플로팅(팝업) 창 크기 확인용 페이지가 따로 있습니다 — `/dev/float-preview.html` 이 같은 페이지를
+260·320·380px iframe 으로 띄웁니다(`?compact=1` 로 초컴팩트를 강제). 각 폭에서 가로 스크롤이
+생기지 않는지 눈으로 확인할 때 씁니다.
+
 `tools/parity.mjs`는 `tools/fixtures/engine-1.0.0.cjs`(Android `Engine.kt`가 옮긴 1.0.0 사양)와
 **옵션 없는** `recommend()` 결과가 24맵 × 2픽순서 × 3드래프트 상태에서 점수·순위·이유까지 같은지
 비교합니다. `phase`·`poolIds`는 네 번째 인자 `opts`로만 켜지므로 기존 호출부(Android)는 그대로입니다.

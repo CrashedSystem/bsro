@@ -25,7 +25,7 @@
   // API 기본 주소: 같은 서버에서 서빙되면(파이·사설 IP) 상대 경로, 바깥(GitHub Pages)이면 공개 주소.
   function defaultApiBase() {
     const h = (location.hostname || '').toLowerCase();
-    const sameOriginHosts = ['indev.asuscomm.com', 'crashedsystem.me', 'www.crashedsystem.me'];
+    const sameOriginHosts = ['indev.asuscomm.com', 'crashedsystem.me', 'www.crashedsystem.me', 'bsro.crashedsystem.me'];
     const isPrivate = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
     return (sameOriginHosts.indexOf(h) !== -1 || isPrivate) ? '/bsro-api' : 'https://indev.asuscomm.com/bsro-api';
   }

@@ -1,0 +1,12 @@
+{
+  "name": "bsro-tools",
+  "private": true,
+  "type": "module",
+  "description": "bsro 데이터 생성/검증/테스트 도구. 배포물과 무관하며 devDependencies 만 있다.",
+  "scripts": {
+    "meta": "node build-meta.mjs",
+    "validate": "node validate.mjs",
+    "test": "node test-web.mjs"
+  },
+  "devDependencies": { "jsdom": "^24.1.3" }
+}

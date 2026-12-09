@@ -1,0 +1,50 @@
+# data/meta.json 자동 갱신.
+#
+# 주기 실행 + 수동 트리거. 변경이 있으면 커밋하고 GitHub Pages 가 그대로 배포한다
+# (설정에서 Pages 소스를 "GitHub Actions"가 아니라 "Deploy from a branch"로 두면
+#  main 브랜치 루트가 곧 사이트다 — 이 저장소는 빌드 산출물이 없는 정적 사이트라 그게 맞다).
+name: update-meta
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # 6시간마다
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: meta.json 생성 (Draft Lookout + 한국어 매핑)
+        run: node tools/build-meta.mjs
+
+      - name: 형식 검증
+        run: node tools/validate.mjs
+
+      - name: 변경 감지
+        id: diff
+        run: |
+          if git diff --quiet -- data assets/portraits; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 커밋
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name  "bsro-data-bot"
+          git config user.email "bsro-data-bot@users.noreply.github.com"
+          git add data assets/portraits
+          git commit -m "data: meta.json 자동 갱신 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
+
+      - name: 요약
+        run: cat data/meta-meta.json >> "$GITHUB_STEP_SUMMARY"

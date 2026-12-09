@@ -131,6 +131,66 @@ for (const m of meta.maps) {
 ok('B) 밴 TOP 3 — 24맵 전부 3개·표본1,000+·승률>50·점수순', banBad === 0, `불량 ${banBad}맵`);
 console.log('     예:', banNotes.join(' | '));
 
+// ── C) 맵 지형 가산 (웹 전용 · 옵션 밖은 불변) ─────────────────
+const terrMissing = meta.maps.filter(m => NEW.terrainInfo(mNew, m.id).tags.length === 0);
+ok('C) 지형 정보 — 24맵 전부 태그 보유', terrMissing.length === 0, terrMissing.map(m => m.id).join(','));
+const undefTags = [...new Set(meta.maps.flatMap(m => m.tags || []))].filter(t => !NEW.TERRAIN[t]);
+ok('C) 모든 맵 태그가 지형 사전에 정의됨', undefTags.length === 0, undefTags.join(','));
+
+let deltaBad = 0, deltaChecked = 0, deltaEx = '';
+for (const m of meta.maps) {
+  const on = NEW.recommend(mNew, { mapId: m.id, bans: [], allies: [], enemies: [] }, 200, { phase: 'mid' });
+  const off = NEW.recommend(mNew, { mapId: m.id, bans: [], allies: [], enemies: [] }, 200, { phase: 'mid', terrain: false });
+  const offById = {};
+  off.forEach(r => { offById[r.id] = r.score; });
+  on.forEach(r => {
+    const d = r.score - offById[r.id];
+    const bonus = NEW.terrainFit(mNew, r.id, m.id).bonus;
+    deltaChecked++;
+    if (Math.abs(d - bonus) > 1e-9) { deltaBad++; deltaEx = deltaEx || `${m.id}/${r.id} ${d} vs ${bonus}`; }
+  });
+}
+ok('C) 지형 켜짐/꺼짐 점수 차이는 terrainFit 보너스 뿐', deltaBad === 0, `${deltaChecked}점 · ${deltaEx}`);
+let capBad = 0, applied = 0;
+for (const m of meta.maps) {
+  for (const b of meta.brawlers) {
+    const f = NEW.terrainFit(mNew, b.id, m.id);
+    if (Math.abs(f.bonus) > NEW.TERRAIN_W.cap + 1e-9) capBad++;
+    if (f.bonus !== 0) applied++;
+  }
+}
+ok('C) 지형 가산 상한 ±' + NEW.TERRAIN_W.cap + '점 준수', capBad === 0, `위반 ${capBad}`);
+ok('C) 지형 가산이 실제로 계산됨(전 브롤러)', applied > 500, `적용 ${applied}`);
+
+// 지형이 붙어도 1순위가 바뀌는 건 사전 격차 1점 미만(통계적 동점) 뿐이어야 한다.
+let flips = [], worstGap = 0;
+for (const m of meta.maps) {
+  for (const phase of ['early', 'mid', 'late']) {
+    const base = NEW.recommend(mNew, { mapId: m.id, bans: [], allies: [], enemies: [] }, 200, { phase, terrain: false });
+    const terr = NEW.recommend(mNew, { mapId: m.id, bans: [], allies: [], enemies: [] }, 200, { phase });
+    if (base[0].id !== terr[0].id) {
+      const gap = base[0].score - base[1].score;
+      flips.push(`${m.id}/${phase} ${mNew.byId[base[0].id].ko}→${mNew.byId[terr[0].id].ko}(격차 ${gap.toFixed(2)})`);
+      worstGap = Math.max(worstGap, gap);
+    }
+  }
+}
+ok('C) 지형으로 1순위가 뒤집히면 사전 격차 <1점(동점)뿐', worstGap < 1, `${flips.length}건 최대격차 ${worstGap.toFixed(2)} — ${flips.slice(0, 2).join(' / ')}`);
+if (flips.length) console.log('     동점 전환(허용):', flips.join(' / '));
+
+// ── C) 메이저 메타 원탭 그리드 ───────────────────────────────────────────
+let mjBad = 0, mjFirst = '';
+for (const m of meta.maps) {
+  const rows = NEW.majorMeta(mNew, m.id, 18);
+  const sorted = rows.every((r, i) => i === 0 || rows[i - 1].score >= r.score);
+  const math = rows.every(r => Math.abs(r.score - r.share * r.wr) < 1e-9 && r.share > 0);
+  const topShare = NEW.majorMeta(mNew, m.id, 200)[0].id;
+  if (rows.length !== 18 || !sorted || !math || rows[0].id !== topShare) mjBad++;
+  if (m.id === meta.maps[0].id) mjFirst = rows.slice(0, 5).map(r => mNew.byId[r.id].ko).join(',');
+}
+ok('C) 메이저 메타 18종 — 24맵 전부 18개·점수순·픽률×승률', mjBad === 0, `불량 ${mjBad}맵`);
+console.log('     예(이중 곡선):', mjFirst);
+
 // ── 요약 ────────────────────────────────────────────────────────────────
 console.log(`\nengine ${NEW.VERSION} — 실패 ${fails}건`);
 process.exit(fails ? 1 : 0);

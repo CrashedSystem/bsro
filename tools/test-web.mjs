@@ -57,11 +57,27 @@ check('map info shows sample', /표본/.test($('#mapInfoBar').textContent));
 check('data version shown', /데이터 \d{4}-/.test($('#dataVersion').textContent), $('#dataVersion').textContent);
 check('status hidden', $('#loadStatus').style.display === 'none', $('#loadStatus').textContent);
 check('3 recommendations', $$('#recList .rec-card').length === 3);
+check('50% 이상 픽에는 어거지 배지 없음', $$('#recList .underdog').length === 0,
+  $$('#recList .rec-name').map(e => e.textContent).join(','));
 check('top1 has portrait', !!$('#recList .rec-card.top1 img.pt'));
 check('trio box filled', $('#trioBox').textContent.includes('3인 조합'));
 check('3 phase buttons', $$('#phaseSeg button').length === 3);
 check('fact line has best pick', /최적 픽/.test($('#factLine').textContent), $('#factLine').textContent.slice(0, 60));
 console.log('  recs:', $$('#recList .rec-name').map(e => e.textContent).join(', '));
+
+// ── 지형 특성(맵 태그 기반 이유) ────────────────────────────────────────
+check('맵 지형 한 줄(부쉬·중근거리)', /지형/.test($('#mapInfoBar').textContent) && /부쉬 밀집/.test($('#mapInfoBar').textContent),
+  $('#mapInfoBar').textContent.replace(/\s+/g, ' ').slice(0, 90));
+check('추천 이유에 지형 가점 근거', [...$$('#recList .reason-pill')].some(e => /^✓ 지형 /.test(e.textContent)),
+  [...$$('#recList .reason-pill')].map(e => e.textContent).join(' / '));
+
+// ── 메이저 메타 원탭 그리드 ─────────────────────────────────────────────
+const mjBan = $$('#banMajor .mj');
+check('밴 메이저 그리드 18종', mjBan.length === 18, String(mjBan.length));
+check('메이저 그리드 = 픽률×승률 상위(1위 서지)', mjBan[0] && mjBan[0].dataset.mj === 'Surge', mjBan[0] && mjBan[0].dataset.mj);
+check('메이저 그리드에 초상화·승률', !!mjBan[0] && !!mjBan[0].querySelector('img.pt') && /\d+%/.test(mjBan[0].textContent));
+check('하위 픽은 그리드에 없음(릴리 41위)', !mjBan.some(b => b.dataset.mj === 'Lily'));
+check('아군/상대 그리드도 존재', $$('#allyMajor .mj').length === 18 && $$('#enemyMajor .mj').length === 18);
 
 // ── 공개 기본 상태: 미로그인 = 전체 109종 ───────────────────────────────
 check('기본은 전체 109종(미로그인)', $$('#poolSeg button')[0].classList.contains('active') &&
@@ -132,6 +148,17 @@ await tick();
 check('태그 실패 안내', /조회 실패/.test($('#poolStatus').textContent), $('#poolStatus').textContent.slice(0, 60));
 check('실패해도 풀 유지', /11렙 1종/.test($('#poolBadge').textContent), $('#poolBadge').textContent);
 
+// ── 어거지 추천 배지(맵 실측 50% 미만) ──────────────────────────────────
+// 이 맵(이중 곡선)에서 그리프 48.7% — 50% 미만이라 배지가 붙어야 한다.
+const griffChip = $$('#poolGrid [data-pool-id]').find(b => b.dataset.poolId === 'Griff');
+griffChip.onclick();
+await tick();
+check('어거지 추천 배지(맵 승률 48.7%)', /어거지 추천 \(맵 승률 48\.7%\)/.test($('#recList').textContent),
+  ($('#recList .underdog') || {}).textContent || '배지 없음');
+check('어거지 이유에 차선책 문구', /내 11렙 풀 안에서 어쩔 수 없이 고른 차선책/.test($('#recList').textContent));
+check('팩트 한 줄도 50% 미만 경고', /맵 실측 50% 미만/.test($('#factLine').textContent), $('#factLine').textContent.slice(0, 90));
+check('어거지 카드에 data-rec-wr 기록', [...$$('#recList .rec-card')].every(c => +c.dataset.recWr < 50));
+
 // ── 플로팅(초컴팩트) 토글 ───────────────────────────────────────────────
 $('#btnCompact').onclick();
 check('플로팅 모드 켜짐', body.classList.contains('compact'));
@@ -167,6 +194,48 @@ $('#btnCloseModal').onclick();
 $('#btnReset').onclick();
 await tick();
 check('초기화 → 밴/상대 0', $('#banCount').textContent === '0/6' && $('#enemyCount').textContent === '0/3');
+
+// ── 플로팅 카드 스텝(◀ / ▶) ──────────────────────────────────────────────
+$$('#poolSeg button')[0].onclick();   // 전체 109종으로 돌려 추천 3종 기준으로
+await tick();
+$('#btnCompact').onclick();
+check('플로팅: 스텝 탭 3개', $$('#stepTabs button').length === 3, String($$('#stepTabs button').length));
+check('플로팅: 1단계로 시작', body.dataset.step === '1' && $$('#stepTabs button')[0].classList.contains('active'), body.dataset.step);
+check('플로팅: 1단계 ◀ 비활성', $('#stepPrev').disabled === true);
+$('#stepNext').onclick();
+check('▶ → 2단계', body.dataset.step === '2' && $$('#stepTabs button')[1].classList.contains('active'), body.dataset.step);
+$('#stepNext').onclick();
+check('▶ → 3단계(▶ 비활성)', body.dataset.step === '3' && $('#stepNext').disabled === true, body.dataset.step);
+$('#stepPrev').onclick();
+check('◀ → 2단계 복귀', body.dataset.step === '2', body.dataset.step);
+$$('#stepTabs button')[2].onclick();
+check('스텝 탭으로 3단계', body.dataset.step === '3', body.dataset.step);
+check('3단계 카드에 추천 3종', $$('#recList .rec-card').length === 3);
+
+// 1단계에서 초상화 원탭만으로 6밴 완료 → 자동 2단계
+$$('#stepTabs button')[0].onclick();
+for (let i = 0; i < 6; i++) {
+  const tile = $$('#banMajor .mj').find(b => !b.disabled);
+  if (!tile) break;
+  tile.onclick();
+  await tick();
+}
+check('원탭만으로 6밴(검색창 없음)', $('#banCount').textContent === '6/6', $('#banCount').textContent);
+check('원탭 밴은 모달을 열지 않음', !$('#modalBackdrop').classList.contains('open'));
+check('밴 6개 → 자동 2단계', body.dataset.step === '2', body.dataset.step);
+check('밴한 픽은 그리드에서 디밍', $$('#banMajor .mj.used').length === 6, String($$('#banMajor .mj.used').length));
+$$('#stepTabs button')[1].onclick();
+const allyTile = $$('#allyMajor .mj').find(b => !b.disabled);
+allyTile.onclick();
+await tick();
+check('원탭 아군 픽 1명', $('#allyCount').textContent === '1/2', $('#allyCount').textContent);
+const enemyTile = $$('#enemyMajor .mj').find(b => !b.disabled);
+enemyTile.onclick();
+await tick();
+check('원탭 상대 픽 1명', $('#enemyCount').textContent === '1/3', $('#enemyCount').textContent);
+check('스텝 카드 3개 존재', $$('[data-step-panel]').length === 4, String($$('[data-step-panel]').length));
+$('#btnCompact').onclick();
+check('플로팅 끄면 넓은 화면 전체 뷰', !body.classList.contains('compact') && window.localStorage.getItem('bsro_compact_v2') === '0');
 
 // ── 데이터에 개인정보 없음 ──────────────────────────────────────────────
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']

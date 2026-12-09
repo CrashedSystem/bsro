@@ -45,14 +45,24 @@
     modalTarget: null,
     roleFilter: '전체',
     search: '',
-    compact: localStorage.getItem(LS.compact) === '1'
+    // null = 화면 폭을 따름(≤420px 이면 자동 초컴팩트), true/false = 사용자가 직접 켜고 끔
+    compact: lsCompact(),
+    step: 1
   };
+
+  function lsCompact() {
+    const v = localStorage.getItem(LS.compact);
+    return v === '1' ? true : v === '0' ? false : null;
+  }
 
   // ?compact=1 — 플로팅(초컴팩트) 레이아웃을 강제로 켠다. dev/float-preview.html 이 크기별로 보여 줄 때 쓴다.
   try {
     const q = new URLSearchParams(location.search);
     if (q.get('compact') === '1') state.compact = true;
     if (q.get('compact') === '0') state.compact = false;
+    // ?step=2|3 — 플로팅 미리보기(dev/float-preview.html)와 점검용으로 단계를 바로 연다.
+    const st = parseInt(q.get('step'), 10);
+    if (st >= 1 && st <= 3) state.step = st;
   } catch (e) {}
 
   function loadPool() {
@@ -125,6 +135,7 @@
     renderControls();
     renderSlots();
     renderRecommendations();
+    renderSteps();
   }
 
   function renderPool() {
@@ -240,9 +251,11 @@
     const cur = model.mapById[state.mapId];
     const mm = (model.meta.mapMeta || {})[cur.id] || {};
     const topKo = cur.top.slice(0, 4).map(id => ko(id)).join(' · ');
+    const terr = E.terrainInfo(model, cur.id);
     const src = mm.src === 'draftlookout' ? 'Draft Lookout 랭크전' : '랭크전';
     $('mapInfoBar').innerHTML = `
       <div><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
+      ${terr.tags.length ? `<div class="mi-terrain"><strong>지형:</strong> ${esc(terr.text)} <span class="mi-why">— ${esc(terr.why)}</span></div>` : ''}
       <div class="map-desc" style="color:var(--muted)">${esc(cur.desc)}</div>
       <div class="mi-src" style="color:var(--muted)">${esc(src)} ${esc(mm.winRange || '')}</div>
       <div class="mi-sample" style="color:var(--muted)">표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
@@ -313,6 +326,45 @@
     document.querySelectorAll('[data-qban]').forEach(b => b.onclick = () => {
       if (state.bans.length < 6 && state.bans.indexOf(b.dataset.qban) === -1) { state.bans.push(b.dataset.qban); renderAll(); }
     });
+
+    // 메이저 메타 원탭 그리드 — 검색 없이 초상화 한 번으로 밴/픽 슬롯에 꿍는다.
+    renderMajor('ban', 'banMajor', 6);
+    renderMajor('ally', 'allyMajor', 2);
+    renderMajor('enemy', 'enemyMajor', 3);
+  }
+
+  // 맵의 픽률×승률 상위 18종을 초상화 그리드로. used 는 디밍, 슬롯이 차면 탭 무시.
+  function renderMajor(kind, elId, limit) {
+    const el = $(elId);
+    if (!el || !model) return;
+    const cur = model.mapById[state.mapId];
+    const rows = E.majorMeta(model, cur.id, 18);
+    const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+    const slots = kind === 'ban' ? state.bans : kind === 'ally' ? state.allies : state.enemies;
+    const full = slots.length >= limit;
+    const head = kind === 'ban' ? '초상화 원탭 밴' : '초상화 원탭 픽';
+    el.innerHTML =
+      `<div class="major-head">⚡ 메이저 메타 18 <span>${head} · 픽률×승률${full ? ' · 슬롯 가득 참' : ''}</span></div>` +
+      `<div class="major-grid">` + rows.map(r => {
+        const b = model.byId[r.id];
+        const isUsed = used.has(r.id);
+        return `<button type="button" class="mj ${isUsed ? 'used' : ''}" data-mj="${esc(r.id)}" data-mj-kind="${esc(kind)}"` +
+          `${isUsed ? ' disabled aria-disabled="true"' : ''}` +
+          ` title="${esc(b.ko)} · 맵 승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%">` +
+          `${portrait(b, 30)}<span class="mj-n">${esc(b.ko)}</span><span class="mj-w">${r.wr.toFixed(0)}%</span></button>`;
+      }).join('') + `</div>`;
+    el.querySelectorAll('[data-mj]').forEach(btn => {
+      btn.onclick = () => addMajor(kind, limit, btn.dataset.mj);
+    });
+  }
+
+  function addMajor(kind, limit, id) {
+    const slots = kind === 'ban' ? state.bans : kind === 'ally' ? state.allies : state.enemies;
+    if (!slots || slots.length >= limit || slots.indexOf(id) !== -1) return;
+    slots.push(id);
+    renderAll();
+    // 밴 6개를 다 채우면 플로팅에서는 다음 단계(아군/상대)로 넘겨 준다.
+    if (kind === 'ban' && state.bans.length >= limit && isCompact() && state.step === 1) goStep(2);
   }
 
   const PHASE_LABEL = { early: '선픽 1~2픽 기준', mid: '일반 3~4픽 기준', late: '막픽 5~6픽 기준' };
@@ -345,12 +397,16 @@
       const st = best.stat;
       const wrTxt = st ? `이 맵 ${st.sm.toFixed(1)}%(${E.fmtSets(st.sets)})` : `전역 ${(model.byId[best.id] || {}).wr}%`;
       const cut = model.brawlers.length - state.pool.length;
+      const bestWr = st ? (st.raw != null ? st.raw : st.sm) : (model.byId[best.id] || {}).wr;
       const head = mine
         ? `11레벨 <b>${state.pool.length}종</b> 중 최적 픽: <b>${esc(ko(best.id))}</b>` + (cut > 0 ? ` — 풀 밖 ${cut}종은 후보에서 뺐다` : '')
         : `전체 <b>${model.brawlers.length}종</b> 기준 최적 픽: <b>${esc(ko(best.id))}</b>`;
       const sub = `${wrTxt} · 상대 ${state.enemies.length}명 · 아군 ${state.allies.length}명 반영. ` +
-        (mine ? '상황이 빡세도 네 11렙 풀에선 이게 최선이다.'
-              : '유튜버 티어표는 누가 밴되고 누가 먼저 뽑히는지 모른다. 이건 맵 실측이다.');
+        (bestWr < 50
+          ? (mine ? '⚠ 맵 실측 50% 미만 — 네 11렙 풀에서 가장 덜 나쁜 픽이다. 풀을 늘리면 더 나은 픽이 나온다.'
+                  : '⚠ 맵 실측 50% 미만 — 이 맵에서 이 픽은 데이터가 밀지 않는다.')
+          : (mine ? '상황이 빡세도 네 11렙 풀에선 이게 최선이다.'
+                  : '유튜버 티어표는 누가 밴되고 누가 먼저 뽑히는지 모른다. 이건 맵 실측이다.'));
       fact.innerHTML = `<div>${head}</div><div class="fact-sub">${esc(sub)}</div>`;
     }
 
@@ -363,8 +419,17 @@
       const own = state.owned[b.id];
       const ownPill = Array.isArray(own)
         ? `<span class="build-pill"><b>내 보유</b> 스타파워 ${own[0]}/2 · 가젯 ${own[1]}/2</span>` : '';
+      // 어거지 추천 — 이 맵 실측(원값) 승률이 50.0% 미만인데도 목록에 올라온 경우.
+      // 내 11렙 풀/밴 때문에 선택지가 좁아진 결과라면 그 사실을 숨기지 않고 배지로 붙인다.
+      const statWr = item.stat ? (item.stat.raw != null ? item.stat.raw : item.stat.sm) : null;
+      const effWr = statWr != null ? statWr : b.wr;
+      const under = effWr < 50.0;
+      const underdog = under
+        ? `<div class="underdog">⚠ 어거지 추천 (맵 승률 ${effWr.toFixed(1)}%)` +
+          `<span class="underdog-sub">${mine ? '내 11렙 풀 안에서 어쩔 수 없이 고른 차선책' : '이 맵 실측 50% 미만 — 데이터가 밀지 않는다'}</span></div>`
+        : '';
       return `
-        <div class="rec-card ${idx === 0 ? 'top1' : ''}">
+        <div class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
           <div class="rec-top">
             <div class="rec-name-wrap">
               ${portrait(b, 40)}
@@ -374,6 +439,7 @@
             </div>
             <div class="rec-score">추천도 ${item.fitPct}%</div>
           </div>
+          ${underdog}
           <div class="rec-reasons">
             ${reasonTags || `<span class="reason-pill">전역 승률 ${b.wr}%</span>`}
             ${warnTags}
@@ -413,6 +479,7 @@
   function closeModal() { $('modalBackdrop').classList.remove('open'); }
 
   function renderModalContent() {
+    renderModalMajor();
     const rf = $('roleFilters');
     rf.innerHTML = model.meta.roles.map(r =>
       `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`
@@ -457,6 +524,34 @@
         if (state.modalTarget === 'ban' && state.bans.length < 6) state.bans.push(id);
         if (state.modalTarget === 'ally' && state.allies.length < 2) state.allies.push(id);
         if (state.modalTarget === 'enemy' && state.enemies.length < 3) state.enemies.push(id);
+        closeModal();
+        renderAll();
+      };
+    });
+  }
+
+  // 모달 맨 위에도 같은 메이저 메타 18종 — 검색 없이 바로 꽂을 수 있게.
+  function renderModalMajor() {
+    const el = $('modalMajor');
+    if (!el || !model) return;
+    const kind = state.modalTarget;
+    const limit = kind === 'ban' ? 6 : kind === 'ally' ? 2 : 3;
+    const cur = model.mapById[state.mapId];
+    const rows = E.majorMeta(model, cur.id, 18);
+    const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+    el.innerHTML =
+      `<div class="major-head">⚡ ${esc(cur.ko)} 메이저 메타 18 <span>픽률×승률 · 원탭</span></div>` +
+      `<div class="major-grid">` + rows.map(r => {
+        const b = model.byId[r.id];
+        const isUsed = used.has(r.id);
+        return `<button type="button" class="mj ${isUsed ? 'used' : ''}" data-mj="${esc(r.id)}"` +
+          `${isUsed ? ' disabled aria-disabled="true"' : ''}` +
+          ` title="${esc(b.ko)} · 맵 승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%">` +
+          `${portrait(b, 30)}<span class="mj-n">${esc(b.ko)}</span><span class="mj-w">${r.wr.toFixed(0)}%</span></button>`;
+      }).join('') + `</div>`;
+    el.querySelectorAll('[data-mj]').forEach(btn => {
+      btn.onclick = () => {
+        addMajor(kind, limit, btn.dataset.mj);
         closeModal();
         renderAll();
       };
@@ -561,10 +656,46 @@
   }
 
   // ── 플로팅(초컴팩트) ────────────────────────────────────────────────────
+  // 폭 420px 이하면 자동으로 켜지고, 우측 상단 '플로팅' 버튼으로 언제든 직접 켜고 끈다.
+  function autoCompact() {
+    try { return window.matchMedia('(max-width: 420px)').matches; } catch (e) { return false; }
+  }
+  function isCompact() { return state.compact === null ? autoCompact() : state.compact; }
+
   function applyCompact() {
-    document.body.classList.toggle('compact', state.compact);
+    const on = isCompact();
+    document.body.classList.toggle('compact', on);
+    document.body.dataset.step = String(state.step);
     const btn = $('btnCompact');
-    if (btn) btn.classList.toggle('on', state.compact);
+    if (btn) btn.classList.toggle('on', on);
+    renderSteps();
+  }
+
+  // ── 카드 스텝(◀ / ▶ · 스텝 탭) ────────────────────────────────────────────
+  // 플로팅 창에서만 보인다. 1) 맵·밴  2) 아군/상대  3) 추천
+  const STEP_LABEL = { 1: '맵 & 6밴', 2: '아군 / 상대 픽', 3: '11렙 추천 결과' };
+  function renderSteps() {
+    document.body.dataset.step = String(state.step);
+    document.querySelectorAll('#stepTabs button').forEach(b => {
+      const on = +b.dataset.step === state.step;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.onclick = () => goStep(+b.dataset.step);
+    });
+    const prev = $('stepPrev'), next = $('stepNext');
+    if (prev) { prev.disabled = state.step <= 1; prev.onclick = () => goStep(state.step - 1); }
+    if (next) { next.disabled = state.step >= 3; next.onclick = () => goStep(state.step + 1); }
+    const nav = $('stepNav');
+    if (nav) nav.setAttribute('aria-valuetext', STEP_LABEL[state.step] || '');
+  }
+
+  function goStep(n) {
+    const s = Math.max(1, Math.min(3, n || 1));
+    if (s === state.step) return;
+    state.step = s;
+    renderSteps();
+    const el = document.querySelector('[data-step-panel="' + s + '"]');
+    try { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); } catch (e) {}
   }
 
   // ── PWA ─────────────────────────────────────────────────────────────────
@@ -595,10 +726,18 @@
     $('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
     $('btnReset').onclick = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
     $('btnCompact').onclick = () => {
-      state.compact = !state.compact;
+      state.compact = !isCompact();
       localStorage.setItem(LS.compact, state.compact ? '1' : '0');
       applyCompact();
     };
+    // 화살표 키로도 스텝 이동(입력 중이 아닐 때만)
+    document.addEventListener('keydown', (e) => {
+      if (!isCompact()) return;
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') goStep(state.step + 1);
+      if (e.key === 'ArrowLeft') goStep(state.step - 1);
+    });
     $('btnTagPanel').onclick = () => {
       const p = $('poolPanel');
       p.style.display = p.style.display === 'none' ? 'block' : 'none';
@@ -642,5 +781,11 @@
   applyCompact();
   bind();
   setupPWA();
+  try {
+    const mq = window.matchMedia('(max-width: 420px)');
+    const onChange = () => { if (state.compact === null) applyCompact(); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  } catch (e) {}
   load().then(() => { if (model) buildNameIndex(); });
 })();

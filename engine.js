@@ -54,6 +54,24 @@
   // 밴 후보 최소 표본(세트). 이보다 적으면 "잘 나와서 자를 만한 픽"이라 보기 어렵다.
   var BAN_MIN_SETS = 1000;
 
+  // ── 맵 지형 ─────────────────────────────────────────────────────────────
+  // meta.json 의 각 맵 `tags`(부쉬·벽·개활지 등, 맵 설명에서 뽑은 실측 태그)를
+  // 사람이 읽는 지형 이름과 한 줄 이유로 옮긴다.
+  var TERRAIN = {
+    bush:      { ko: '부쉬 밀집',      why: '풀숲 시야·암살 각' },
+    walled:    { ko: '벽·스로어 유리', why: '벽 반사·포킹 각' },
+    open:      { ko: '개활지 저격',    why: '긴 사거리 라인전' },
+    tank:      { ko: '좁은 진입로 난전', why: '근접 탱커 힘싸움' },
+    sniper:    { ko: '장거리 견제',    why: '원거리 견제 우선' },
+    midrange:  { ko: '중근거리 교전',  why: '중거리 딜교' },
+    heist_dps: { ko: '고정 오브젝트',  why: '금고 폭딜·구조물' }
+  };
+  // 지형 가점은 "실측 승률을 뒤집지 않는" 보조 신호다.
+  //   lift = 그 지형 맵들에서의 보정 승률 − 그 브롤러의 전체 맵 평균(둘 다 표본 가중)
+  //   bonus = lift × 0.8, ±4점 상한. 맵 승률 1%p = 6점이므로 최대 0.67%p 급의 넛지다.
+  // opts.terrain 이 켜졌을 때만 더해지고, 옵션 없는 경로(Android parity)는 그대로다.
+  var TERRAIN_W = { scale: 0.8, cap: 4, minTags: 3, show: 0.5 };
+
   // ── 데이터 준비 ─────────────────────────────────────────────────────────
   // meta.json → 계산에 바로 쓰는 형태로 인덱싱한다. 원본은 건드리지 않는다.
   function buildModel(meta) {
@@ -151,6 +169,65 @@
     return pool.slice(0, 4).map(function (r) { return r.id; });
   }
 
+  // ── 맵 지형 계산(모델당 1회 캐시) ───────────────────────────────────────
+  function terrainTable(model) {
+    if (model._terrain) return model._terrain;
+    var keys = [], perTag = {}, overall = {};
+    model.maps.forEach(function (m) {
+      (m.tags || []).forEach(function (t) { if (TERRAIN[t] && keys.indexOf(t) === -1) keys.push(t); });
+    });
+    function weighted(bid, maps) {
+      var s = 0, n = 0;
+      maps.forEach(function (mp) {
+        var st = model.stats[mp.id][bid];
+        if (st && st.sets > 0) { s += st.sm * st.sets; n += st.sets; }
+      });
+      return n ? s / n : null;
+    }
+    model.brawlers.forEach(function (b) { overall[b.id] = weighted(b.id, model.maps); });
+    keys.forEach(function (t) {
+      var maps = model.maps.filter(function (m) { return (m.tags || []).indexOf(t) !== -1; });
+      var lift = {};
+      model.brawlers.forEach(function (b) {
+        var v = weighted(b.id, maps);
+        lift[b.id] = (v == null || overall[b.id] == null) ? 0 : v - overall[b.id];
+      });
+      perTag[t] = { maps: maps.map(function (m) { return m.id; }), n: maps.length, lift: lift };
+    });
+    model._terrain = { keys: keys, perTag: perTag, overall: overall };
+    return model._terrain;
+  }
+
+  // 이 맵의 지형 이름·이유 — 화면 머리말용.
+  function terrainInfo(model, mapId) {
+    var mp = model.mapById[mapId];
+    var tags = ((mp && mp.tags) || []).filter(function (t) { return !!TERRAIN[t]; })
+      .map(function (t) { return { key: t, ko: TERRAIN[t].ko, why: TERRAIN[t].why }; });
+    return {
+      tags: tags,
+      text: tags.map(function (t) { return t.ko; }).join(' · '),
+      why: tags.map(function (t) { return t.why; }).join(' / ')
+    };
+  }
+
+  // 브롤러 × 맵의 지형 적합도 — bonus(점수 가산)와 이유 문구.
+  function terrainFit(model, bid, mapId) {
+    var mp = model.mapById[mapId], tab = terrainTable(model);
+    var tags = ((mp && mp.tags) || []).filter(function (t) { return tab.perTag[t] && tab.perTag[t].n >= TERRAIN_W.minTags; });
+    if (!tags.length) return { bonus: 0, lift: 0, tag: null, tags: [] };
+    var sum = 0, best = null;
+    var rows = tags.map(function (t) {
+      var lift = tab.perTag[t].lift[bid] || 0;
+      sum += lift;
+      var row = { key: t, ko: TERRAIN[t].ko, why: TERRAIN[t].why, lift: lift };
+      if (!best || lift > best.lift) best = row;
+      return row;
+    });
+    var mean = sum / tags.length;
+    var bonus = Math.max(-TERRAIN_W.cap, Math.min(TERRAIN_W.cap, mean * TERRAIN_W.scale));
+    return { bonus: Math.round(bonus * 10) / 10, lift: best ? best.lift : 0, tag: best, tags: rows };
+  }
+
   // ── 맵별 밴 후보 ─────────────────────────────────────────────────────────
   // "잘 나오면서(픽률) 잘 이기는(승률)" 픽을 자르는 게 이득이다.
   //   픽률 = 그 브롤러가 뽑힌 세트 수 / 그 맵 전체 세트 수(양 팀 6픽 합계 ÷ 6)
@@ -176,6 +253,26 @@
     return pool.slice(0, want);
   }
 
+  // ── 메이저 메타(원탭 밴/픽 그리드) ────────────────────────────────────
+  // "맨 위에 깔리는 18종" — 그 맵에서 가장 많이 뽑히면서(픽률) 이기는(승률) 픽.
+  // 점수 = 픽률 × 보정 승률. 검색 없이 한 탭으로 밴/픽 슬롯에 꿍는 용도다.
+  function majorMeta(model, mapId, n) {
+    var st = model.stats[mapId];
+    if (!st) return [];
+    var ids = model_ids(st), total = 0, i;
+    for (i = 0; i < ids.length; i++) total += (st[ids[i]].sets || 0);
+    var teams = total / 6;
+    var rows = ids.map(function (id) {
+      var s = st[id];
+      var share = teams > 0 ? (s.sets / teams) * 100 : 0;
+      return { id: id, wr: s.sm, raw: s.raw, sets: s.sets, share: share, score: share * s.sm };
+    });
+    rows.sort(function (a, b) {
+      return b.score - a.score || b.share - a.share || (a.id < b.id ? -1 : 1);
+    });
+    return rows.slice(0, n || 18);
+  }
+
   // ── 추천 점수 ───────────────────────────────────────────────────────────
   // state = { mapId, turn: 'early'|'late', bans:[], allies:[], enemies:[] }
   // opts  = { phase: 'early'|'mid'|'late', poolIds: [id...] }  ← 없으면 1.0.0 동작
@@ -185,6 +282,10 @@
     var st = mapWrOf(model, b.id, curMap.id);
     var reasons = [], warns = [], score;
     var pw = (opts && opts.phase) ? (PHASE_W[opts.phase] || null) : null;
+    // 지형 가점은 opts 로 명시해야 켜진다. 웹은 늘 phase/poolIds 를 넘기므로 기본 ON,
+    // opts 자체가 없거나 {} 인 기존 호출(Android Engine.kt parity)은 OFF — 1.0.0 점수 그대로.
+    var terrainOn = !!(opts && opts.terrain !== false &&
+      (opts.terrain === true || opts.phase != null || Array.isArray(opts.poolIds)));
 
     if (st && st.sets > 0) {
       score = (st.sm - 50) * W.mapWr;
@@ -202,6 +303,17 @@
     if (topIdx === 0) { score += W.top1; reasons.push('이 맵 1순위 메타픽'); }
     else if (topIdx > 0 && topIdx < 3) { score += W.top2to3; reasons.push('이 맵 상위 메타픽'); }
     else if (topIdx >= 3) { score += W.top4plus; }
+
+    // 지형 보조 가점 — opts 로 켜졌을 때만(웹). 옵션 없는 Android 경로는 이 블록을 지나지 않는다.
+    if (terrainOn) {
+      var tf = terrainFit(model, b.id, curMap.id);
+      if (tf.bonus) score += tf.bonus;
+      if (tf.tag && tf.bonus >= TERRAIN_W.show) {
+        reasons.push('지형 ' + tf.tag.ko + ' ' + signPct(tf.tag.lift));
+      } else if (tf.tag && tf.bonus <= -TERRAIN_W.show) {
+        warns.push('지형 불리(' + tf.tag.ko + ' ' + signPct(tf.tag.lift) + ')');
+      }
+    }
 
     if (pw) {
       // 픽 순서별 경로 (선픽·일반·막픽)
@@ -307,11 +419,16 @@
     if (n >= 1000) return Math.round(n / 1000) + '천판';
     return n + '판';
   }
+  function signPct(v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + '%p'; }
 
   return {
-    VERSION: '1.1.0',
+    VERSION: '1.2.0',
     WEIGHTS: WEIGHTS,
     PHASE_W: PHASE_W,
+    TERRAIN: TERRAIN,
+    TERRAIN_W: TERRAIN_W,
+    terrainInfo: terrainInfo,
+    terrainFit: terrainFit,
     buildModel: buildModel,
     smoothed: smoothed,
     mapWrOf: mapWrOf,
@@ -319,6 +436,7 @@
     recommend: recommend,
     recommendBans: recommendBans,
     banCandidates: banCandidates,
+    majorMeta: majorMeta,
     fmtSets: fmtSets
   };
 });

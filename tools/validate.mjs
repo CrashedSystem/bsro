@@ -118,6 +118,21 @@ ok(/register\('sw\.js'/.test(app), 'app.js 가 sw.js 를 등록하지 않음');
 ok(/POOL_MIN_POWER = 11/.test(app), 'app.js 에 11레벨 강제 상수 없음');
 ok(/bsro-api/.test(app), 'app.js 에 bsro-api 기본 주소 없음');
 
+// ── 2026-12-10 개편: 지형 · 메이저 메타 그리드 · 어거지 추천 · 카드 스텝 ──
+// 4가지가 화면과 엔진에서 실제로 연결돼 있는지만 본다(동작은 parity/test-web 이 검사).
+const engineSrc = read('engine.js');
+ok(/TERRAIN\s*=\s*\{/.test(engineSrc) && /function majorMeta/.test(engineSrc),
+  'engine.js 에 지형 사전/메이저 메타 구현 없음');
+ok(/opts\.terrain/.test(engineSrc), 'engine.js 지형 가산이 opts.terrain 로만 켜지지 않음');
+ok(/id="stepNav"/.test(html) && /id="stepPrev"/.test(html) && /id="stepNext"/.test(html),
+  'index.html 에 카드 스텝(◀/▶) 없음');
+ok(/id="banMajor"/.test(html) && /id="allyMajor"/.test(html) && /id="enemyMajor"/.test(html),
+  'index.html 에 메이저 메타 그리드 없음');
+ok(/body\.compact\[data-step="1"\] \.s1/.test(html), 'index.html 에 단계별 카드 표시 규칙 없음');
+ok(/function goStep/.test(app) && /majorMeta\(/.test(app), 'app.js 에 스텝/메이저 그리드 로직 없음');
+ok(/어거지 추천/.test(app) && /underdog/.test(app), 'app.js 에 어거지 추천 배지 없음');
+ok(/지형:/.test(app), 'app.js 에 맵 지형 이유 표시 없음');
+
 // 개인 계정 비노출 — 코드/데이터/문서에 플레이어 태그가 박혀 있으면 안 된다.
 // 이 사이트는 "방문자가 자기 태그를 넣는" 구조라 어떤 태그도 기본값으로 들어가지 않는다.
 // 검사는 특정 태그를 적지 않고 **브롤스타즈 태그 문자셋**([0289PYLQGRJCUV], O 제외) 8~12자

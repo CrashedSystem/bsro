@@ -143,12 +143,9 @@
   }
   .col { min-width: 0; max-width: 100%; }
 
-  /* 좁은 화면(플로팅·폰): 컬럼 래퍼를 풀어(display:contents) 카드를 한 줄로 세우고
-     순서만 맵 → 추천 → 밴픽 입력으로 바꾼다. 추천 카드가 스크롤 없이 먼저 보이게. */
+  /* 좁은 화면(플로팅·폰): 컬럼 래퍼를 풀어(display:contents) 카드를 한 줄로 세운다.
+     DOM 순서 = 맵 → 밴 → 아군/상대 → 추천. 플로팅에서는 .s1/.s2/.s3 로 단계별로 보인다. */
   .col-left, .col-right { display: contents; }
-  .map-card { order: 1; }
-  .rec-card { order: 2; }
-  .draft-card { order: 3; }
 
   /* 넓은 화면: 왼쪽(맵·입력) / 오른쪽(추천) 2단 */
   @media (min-width: 820px) {
@@ -158,7 +155,6 @@
     }
     .col-left, .col-right { display: block; }
     .col-left > .card + .card { margin-top: 12px; }
-    .map-card, .rec-card, .draft-card { order: 0; }
   }
 
   .card {
@@ -190,6 +186,7 @@
     color: var(--muted);
     text-align: right;
   }
+  .sec-count { font-family: "Barlow Condensed", sans-serif; font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 3px; }
 
   /* ── 내 풀 ─────────────────────────────────────────────────────────── */
   .pool-card { margin-bottom: 14px; }
@@ -405,6 +402,66 @@
   .fact-line b { color: var(--gold); }
   .fact-line .fact-sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
 
+  /* ── 메이저 메타 원탭 그리드 ─────────────────────────────────────────── */
+  .major-box { margin-top: 8px; }
+  .major-head {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 11px; font-weight: 800; color: var(--gold); margin-bottom: 5px;
+  }
+  .major-head span { font-weight: 400; color: var(--muted); }
+  .major-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+  @media (max-width: 620px) { .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .mj {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 4px 2px; min-width: 0; cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text);
+  }
+  .mj:active { transform: scale(0.96); }
+  .mj .pt { margin: 0; }
+  .mj .mj-n { font-size: 9.5px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mj .mj-w { font-size: 8.5px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1; }
+  .mj.used { opacity: 0.28; pointer-events: none; }
+  .major-box[data-major="ban"] .mj { border-color: rgba(249, 115, 22, 0.5); }
+  .major-box[data-major="ally"] .mj { border-color: rgba(59, 130, 246, 0.5); }
+  .major-box[data-major="enemy"] .mj { border-color: rgba(239, 68, 68, 0.5); }
+
+  /* ── 어거지 추천 배지(맵 실측 50% 미만) ───────────────────────────────── */
+  .underdog {
+    display: inline-block; margin: 0 0 6px;
+    background: linear-gradient(90deg, #f97316, #ef4444);
+    color: #fff; font-size: 11.5px; font-weight: 800;
+    padding: 3px 9px; border-radius: 7px; letter-spacing: -0.01em;
+  }
+  .underdog-sub { display: block; font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.92); margin-top: 1px; }
+
+  /* ── 플로팅 카드 스텝(◀ / ▶) ─────────────────────────────────────────── */
+  .steps { display: none; }
+  body.compact .steps {
+    display: flex; align-items: center; gap: 4px; margin: 0 0 6px;
+    position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 2px 0;
+  }
+  .step-tabs {
+    display: flex; flex: 1 1 auto; gap: 3px; min-width: 0;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 2px;
+  }
+  .step-tabs button {
+    flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--muted);
+    font-size: 11px; font-weight: 700; padding: 5px 2px; border-radius: 7px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .step-tabs button.active { background: var(--gold); color: #111; }
+  .step-arrow {
+    flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-size: 12px; cursor: pointer; display: grid; place-items: center;
+  }
+  .step-arrow:disabled { opacity: 0.3; }
+  body.compact .s1, body.compact .s2, body.compact .s3 { display: none; }
+  body.compact[data-step="1"] .s1,
+  body.compact[data-step="2"] .s2,
+  body.compact[data-step="3"] .s3 { display: block; }
+
   .trio-box {
     margin-top: 12px; padding: 10px 12px; border-radius: 10px;
     background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px;
@@ -532,6 +589,20 @@
   body.compact .trio-box { margin-top: 6px; padding: 6px 8px; font-size: 11px; }
   body.compact .trio-box div { font-size: 10.5px; }
   body.compact .hint-bar { font-size: 10.5px; margin-top: 8px; }
+  body.compact .major-box { margin-top: 5px; }
+  body.compact .major-head { font-size: 10px; margin-bottom: 3px; }
+  body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+  body.compact .mj { padding: 3px 1px; border-radius: 7px; }
+  body.compact .mj .pt { width: 24px !important; height: 24px !important; }
+  body.compact .mj .mj-n { font-size: 9px; }
+  body.compact .mj .mj-w { font-size: 8px; }
+  body.compact .underdog { font-size: 10.5px; padding: 2px 7px; margin-bottom: 4px; }
+  body.compact .steps { margin-bottom: 5px; }
+  body.compact .layout { gap: 6px; }
+  body.compact .sec-count {
+    font-family: "Barlow Condensed", sans-serif; font-size: 12px; font-weight: 700;
+    color: var(--muted); margin-left: 2px;
+  }
   body.compact .modal { max-height: 92vh; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
   body.compact .brawler-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   body.compact .b-item { padding: 5px 3px; border-radius: 8px; }
@@ -540,6 +611,14 @@
   body.compact .b-item .pt { width: 26px !important; height: 26px !important; }
   body.compact .search-input { padding: 6px 9px; font-size: 12.5px; margin-bottom: 6px; }
   body.compact .modal-head h2 { font-size: 14px; }
+
+  /* 플로팅에서는 내 풀 줄을 한 줄로 접어 스텝 카드 높이를 벌어 준다 */
+  body.compact .pool-card { padding: 4px 6px; }
+  body.compact .pool-head { flex-direction: row; align-items: center; gap: 4px; }
+  body.compact .pool-head .sec-title { display: none; }
+  body.compact .pool-actions { flex-wrap: nowrap; gap: 4px; }
+  body.compact .pool-actions .btn-reset { padding: 3px 6px; font-size: 10px; white-space: nowrap; }
+  body.compact .hint-bar { display: none; }
 
   @media (max-width: 420px) {
     .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
@@ -625,12 +704,23 @@
     </div>
   </section>
 
+  <!-- 플로팅 창: 3단계 카드 스텝 (◀ / ▶ · 스텝 탭). 넓은 화면에서는 숨긴다. -->
+  <div class="steps" id="stepNav" role="tablist" aria-label="밴픽 단계">
+    <button type="button" class="step-arrow" id="stepPrev" aria-label="이전 단계">◀</button>
+    <div class="step-tabs" id="stepTabs">
+      <button type="button" data-step="1" class="active">1 · 맵&밴</button>
+      <button type="button" data-step="2">2 · 아군/상대</button>
+      <button type="button" data-step="3">3 · 추천</button>
+    </div>
+    <button type="button" class="step-arrow" id="stepNext" aria-label="다음 단계">▶</button>
+  </div>
+
   <div class="layout">
     <div class="col col-left">
-      <!-- 1. 맵 -->
-      <section class="card map-card">
+      <!-- Step 1-a. 맵 -->
+      <section class="card map-card s1" data-step-panel="1">
         <div class="sec-head">
-          <div class="sec-title">🗺️ 1. 맵</div>
+          <div class="sec-title">🗺️ 맵</div>
           <div class="sec-sub">시즌 24개 공식 풀</div>
         </div>
         <div class="mode-tabs" id="modeTabs"></div>
@@ -638,11 +728,22 @@
         <div class="map-info-bar" id="mapInfoBar"></div>
       </section>
 
-      <!-- 3. 밴픽 입력 (넓은 화면: 맵 아래 / 플로팅: 추천 아래) -->
-      <section class="card draft-card">
+      <!-- Step 1-b. 밴 — 메이저 메타 원탭 그리드 + TOP 3 추천 밴 -->
+      <section class="card ban-card s1" data-step-panel="1">
         <div class="sec-head">
-          <div class="sec-title">⚔️ 3. 밴픽 입력</div>
-          <div class="sec-sub">슬롯을 눌러 선택</div>
+          <div class="sec-title">🚫 밴 <span class="sec-count" id="banCount">0/6</span></div>
+          <div class="sec-sub">초상화 원탭</div>
+        </div>
+        <div class="slots-row" id="banSlots"></div>
+        <div class="major-box" id="banMajor" data-major="ban"></div>
+        <div class="ban-box" id="banBox"></div>
+      </section>
+
+      <!-- Step 2. 아군 / 상대 픽 -->
+      <section class="card picks-card s2" data-step-panel="2">
+        <div class="sec-head">
+          <div class="sec-title">⚔️ 아군 / 상대</div>
+          <div class="sec-sub">초상화 원탭 · 슬롯 눌러 삭제</div>
         </div>
         <div class="controls-row">
           <div class="seg" id="phaseSeg">
@@ -653,28 +754,24 @@
         </div>
 
         <div class="draft-group">
-          <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
-          <div class="slots-row" id="banSlots"></div>
-          <div class="ban-box" id="banBox"></div>
-        </div>
-
-        <div class="draft-group">
           <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span id="allyCount">0/2</span></div>
           <div class="slots-row" id="allySlots"></div>
+          <div class="major-box" id="allyMajor" data-major="ally"></div>
         </div>
 
         <div class="draft-group" style="margin-bottom:0;">
           <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span id="enemyCount">0/3</span></div>
           <div class="slots-row" id="enemySlots"></div>
+          <div class="major-box" id="enemyMajor" data-major="enemy"></div>
         </div>
       </section>
     </div><!-- /col-left -->
 
     <div class="col col-right">
-      <!-- 2. 최적 픽 — 플로팅 창에서는 order 로 맵 바로 다음에 온다 -->
-      <section class="card rec-card">
+      <!-- Step 3. 최적 픽 -->
+      <section class="card rec-card s3" data-step-panel="3">
         <div class="sec-head">
-          <div class="sec-title">🎯 2. 최적 픽</div>
+          <div class="sec-title">🎯 최적 픽</div>
           <div class="sec-sub" id="recContext">전체 109종</div>
         </div>
         <div class="fact-line" id="factLine"></div>
@@ -697,6 +794,7 @@
       <button class="btn-reset" id="btnCloseModal">닫기</button>
     </div>
     <input type="text" class="search-input" id="searchInput" placeholder="이름 검색 (예: 미스터P, 에드거, Chuck, Nori...)">
+    <div class="major-box" id="modalMajor" data-major="pick"></div>
     <div class="role-filters" id="roleFilters"></div>
     <div class="brawler-grid" id="brawlerGrid"></div>
   </div>

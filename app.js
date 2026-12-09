@@ -14,6 +14,7 @@
     tag: 'bsro_tag_v2',
     apiBase: 'bsro_api_v2',
     compact: 'bsro_compact_v2',
+    free: 'bsro_free_v3',
     metaCache: 'bsro_meta_cache'
   };
 
@@ -37,6 +38,8 @@
     poolMode: localStorage.getItem(LS.poolMode) === 'mine' ? 'mine' : 'all',
     pool: loadPool(),
     owned: loadOwned(),
+    // 경쟁전이 달마다 6종까지 만렙으로 빌려 주는 풀 — 11렙 풀에 합집합(union)으로 넣는다
+    free: loadFree(),
     tag: localStorage.getItem(LS.tag) || '',
     apiBase: localStorage.getItem(LS.apiBase) || '',
     tagStatus: '',
@@ -49,7 +52,13 @@
     compact: lsCompact(),
     step: 1,
     // 내 픽 번호(1~6). 실제 경쟁전 스네이크 드래프트 순서에서 내 슬롯. null = 수동
-    slot: null
+    slot: null,
+    // 픽/밴 선택 목록 정렬: reco(맵 실측 추천순) | korean(가나다) | role(역할군)
+    sort: 'reco',
+    // 플로팅 2단계에서 메이저 원탭 그리드가 꽂히는 팀
+    pickTarget: 'ally',
+    // 모달 검색창 포커스 여부(포커스 중에는 메이저 메타 그리드를 접어 검색 결과를 위로 올린다)
+    searchFocus: false
   };
 
   function lsCompact() {
@@ -58,6 +67,7 @@
   }
 
   // ?compact=1 — 플로팅(초컴팩트) 레이아웃을 강제로 켠다. dev/float-preview.html 이 크기별로 보여 줄 때 쓴다.
+  let pendingTag = '';
   try {
     const q = new URLSearchParams(location.search);
     if (q.get('compact') === '1') state.compact = true;
@@ -65,6 +75,10 @@
     // ?step=2|3 — 플로팅 미리보기(dev/float-preview.html)와 점검용으로 단계를 바로 연다.
     const st = parseInt(q.get('step'), 10);
     if (st >= 1 && st <= 3) state.step = st;
+    // ?tag=ABC123 — 친구 초대 링크나 QR 없이도 URL 로 내 11레벨 풀을 바로 불러온다.
+    // 공개 웹이므로 코드/데이터에 태그를 박지 않고, 주소창으로만 받는다.
+    const qt = q.get('tag');
+    if (qt) { const t = normTag(qt); if (t) { state.tag = t; pendingTag = t; } }
   } catch (e) {}
 
   function loadPool() {
@@ -84,6 +98,47 @@
     localStorage.setItem(LS.owned, JSON.stringify(state.owned));
   }
 
+  // ── 이달의 무료 만렙(경쟁전) ────────────────────────────────────────────
+  // 경쟁전은 매달 최고 레벨 브롤러 6종을 빌려 준다. 내 계정 파워가 11 미만이어도
+  // 여기 지정한 브롤러는 11렙 추천 후보에 합연산으로 들어간다. 달이 바뀌면 목록은 새로 잡는다.
+  function monthKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function loadFree() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS.free) || 'null');
+      if (!raw) return [];
+      if (raw.m && raw.m !== monthKey()) return [];   // 달이 바뀌면 새 시즌 풀이다
+      const ids = Array.isArray(raw) ? raw : raw.ids;
+      return Array.isArray(ids) ? ids.filter(x => typeof x === 'string').slice(0, 6) : [];
+    } catch (e) { return []; }
+  }
+  function saveFree() {
+    localStorage.setItem(LS.free, JSON.stringify({ m: monthKey(), ids: state.free }));
+  }
+  // 내 11렙 풀 + 이달의 무료 만렙(중복 제거).
+  function myPoolIds() {
+    const out = state.pool.slice();
+    state.free.forEach(id => { if (out.indexOf(id) === -1) out.push(id); });
+    return out;
+  }
+  function toggleFree(id) {
+    const i = state.free.indexOf(id);
+    if (i !== -1) {
+      state.free.splice(i, 1);
+    } else {
+      if (state.free.length >= 6) {
+        setStatus('이달의 무료 만렙은 6종까지입니다 — 하나를 빼고 다시 눌러 주세요.', true);
+        setTimeout(() => { if (String($('loadStatus').textContent).includes('6종까지')) setStatus(''); }, 2400);
+        return;
+      }
+      state.free.push(id);
+    }
+    saveFree();
+    renderAll();
+  }
+
   // ── 로딩 ────────────────────────────────────────────────────────────────
   async function load() {
     setStatus('데이터 불러오는 중…');
@@ -95,6 +150,7 @@
       return;
     }
     model = E.buildModel(meta);
+    await fetchCurated();
 
     const initMap = model.mapById[state.mapId] || model.maps[0];
     state.mode = initMap.mode;
@@ -104,6 +160,25 @@
     document.getElementById('dataVersion').textContent = '데이터 ' + (meta.version || '?');
     setStatus('');
     renderAll();
+  }
+
+  // 한국어 공식 스타파워/가젯 이름 목록(순서 = 게임 안 1·2번 자리). 빌드 칩에 '1스파 / 2가젯' 번호를 붙인다.
+  let CURATED = null;
+  function buildSlots(b) {
+    const cb = CURATED && CURATED.builds && CURATED.builds[b.ko];
+    const build = b.build || [];
+    const slot = (arr, name) => {
+      if (!arr || !name) return 1;
+      const i = arr.indexOf(name);
+      return i >= 0 ? i + 1 : 1;   // 목록에 없으면 첫 번째로 본다(빌드는 항상 첫 항목을 고른다)
+    };
+    return { star: slot(cb && cb.star, build[0]), gadget: slot(cb && cb.gadget, build[1]) };
+  }
+  async function fetchCurated() {
+    try {
+      const r = await fetch('./data/curated-ko.json', { cache: 'no-cache' });
+      if (r && r.ok) CURATED = await r.json();
+    } catch (e) { /* 없으면 번호 없이 1로 표시 */ }
   }
 
   // meta.json 우선, 실패하면 localStorage 캐시(오프라인·서비스워커 밖)로 폴백.
@@ -137,6 +212,7 @@
     renderControls();
     renderDraftSlot();
     renderSlots();
+    renderPickTarget();
     renderRecommendations();
     renderSteps();
   }
@@ -144,10 +220,22 @@
   function renderPool() {
     const n = state.pool.length;
     const mine = state.poolMode === 'mine';
+    const freeAdd = state.free.filter(id => state.pool.indexOf(id) === -1).length;
+    const myN = n + freeAdd;
     const badge = document.getElementById('poolBadge');
-    badge.textContent = mine ? `11렙 ${n}종` : `전체 ${model.brawlers.length}종`;
+    badge.textContent = mine ? `11렙 ${myN}종` : `전체 ${model.brawlers.length}종`;
     badge.classList.toggle('all', !mine);
     document.getElementById('poolCount').textContent = String(n);
+
+    // 플로팅 도구막대의 [11렙/전체] 칩 — 지금 기준이 무엇인지 보여 주고, 탭하면 바꾼다.
+    const fb = $('fPoolMode');
+    if (fb) {
+      fb.textContent = mine ? `11렙 ${myN}` : `전체 ${model.brawlers.length}`;
+      fb.classList.toggle('on', mine);
+      fb.title = mine
+        ? `내 11렙 ${n}종${freeAdd ? ` + 무료 만렙 ${freeAdd}` : ''} — 눌러서 전체 ${model.brawlers.length}종`
+        : `전체 ${model.brawlers.length}종 기준 — 눌러서 내 11렙`;
+    }
 
     document.querySelectorAll('#poolSeg button').forEach(b => {
       b.classList.toggle('active', b.dataset.pool === state.poolMode);
@@ -162,6 +250,7 @@
     let line;
     if (mine) {
       line = `<span>내 11렙 <b>${n}종</b>만 추천</span>` +
+        (freeAdd ? `<span>🎁 무료 만렙 <b>${freeAdd}종</b> 합산</span>` : '') +
         (cut > 0 ? `<span class="cut">${cut}종 제외</span>` : '') +
         (state.tag ? `<span>#${esc(state.tag)}</span>` : '') +
         (countOwned() ? `<span>스타파워 ${ownedSum(0)} · 가젯 ${ownedSum(1)}</span>` : '');
@@ -194,6 +283,26 @@
     $('poolGrid').querySelectorAll('[data-pool-id]').forEach(btn => {
       btn.onclick = () => togglePool(btn.dataset.poolId);
     });
+
+    // 이달의 무료 만렙(최대 6종) — 내 계정 파워와 무관하게 11렙 후보로 합연산된다.
+    const freeSet = new Set(state.free);
+    const fc = $('freeCount');
+    if (fc) fc.textContent = `${state.free.length}/6`;
+    const freeList = model.brawlers.slice().sort((a, b) => {
+      const af = freeSet.has(a.id) ? 0 : 1, bf = freeSet.has(b.id) ? 0 : 1;
+      if (af !== bf) return af - bf;
+      const as = E.mapWrOf(model, a.id, cur.id), bs = E.mapWrOf(model, b.id, cur.id);
+      return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
+    });
+    const fg = $('freeGrid');
+    if (fg) {
+      fg.innerHTML = freeList.map(b =>
+        `<button class="pool-chip free-chip ${freeSet.has(b.id) ? 'on' : ''}" data-free-id="${esc(b.id)}">${esc(b.ko)}</button>`
+      ).join('');
+      fg.querySelectorAll('[data-free-id]').forEach(btn => {
+        btn.onclick = () => toggleFree(btn.dataset.freeId);
+      });
+    }
   }
 
   function countOwned() { return Object.keys(state.owned).length; }
@@ -324,7 +433,7 @@
     let banHtml = state.bans.map((id, i) =>
       `<button class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.bans.length < 6) banHtml += `<button class="slot-chip" data-act="add-ban">+ 밴</button>`;
+    if (state.bans.length < 6) banHtml += `<button class="slot-chip" data-act="add-ban"><span class="plus">+</span><span class="slot-nm">+ 밴</span></button>`;
     banEl.innerHTML = banHtml;
 
     // 맵별 밴 TOP 3 — 잘 나오면서(픽률) 잘 이기는(승률) 픽. 원탭으로 밴 슬롯에 넣는다.
@@ -350,7 +459,7 @@
     $('allyCount').textContent = `${state.allies.length}/2`;    let allyHtml = state.allies.map((id, i) =>
       `<button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally">+ 아군</button>`;
+    if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally"><span class="plus">+</span><span class="slot-nm">+ 아군</span></button>`;
     allyEl.innerHTML = allyHtml;
 
     const enemyEl = $('enemySlots');
@@ -358,7 +467,7 @@
     let enemyHtml = state.enemies.map((id, i) =>
       `<button class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.enemies.length < 3) enemyHtml += `<button class="slot-chip" data-act="add-enemy">+ 상대</button>`;
+    if (state.enemies.length < 3) enemyHtml += `<button class="slot-chip" data-act="add-enemy"><span class="plus">+</span><span class="slot-nm">+ 상대</span></button>`;
     enemyEl.innerHTML = enemyHtml;
 
     document.querySelectorAll('[data-act="rm-ban"]').forEach(b => b.onclick = () => { state.bans.splice(+b.dataset.i, 1); renderAll(); });
@@ -381,6 +490,19 @@
     renderMajor('ban', 'banMajor', 6);
     renderMajor('ally', 'allyMajor', 2);
     renderMajor('enemy', 'enemyMajor', 3);
+  }
+
+  // 플로팅 2단계: [🟦 아군 넣기 | 🟥 상대 넣기] — 메이저 원탭 그리드가 어느 팀에 꽂힐지 정한다.
+  function renderPickTarget() {
+    const card = document.querySelector('.picks-card');
+    if (card) card.dataset.target = state.pickTarget;
+    const seg = $('pickTargetSeg');
+    if (seg) seg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.target === state.pickTarget);
+      b.onclick = () => { state.pickTarget = b.dataset.target === 'enemy' ? 'enemy' : 'ally'; renderAll(); };
+    });
+    const fs = $('floatSearch');
+    if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '🔍 상대 브롤러 이름 검색' : '🔍 아군 브롤러 이름 검색';
   }
 
   // 맵의 픽률×승률 상위 18종을 초상화 그리드로. used 는 디밍, 슬롯이 차면 탭 무시.
@@ -422,7 +544,8 @@
   function renderRecommendations() {
     const cur = model.mapById[state.mapId];
     const mine = state.poolMode === 'mine';
-    const poolIds = mine ? state.pool.slice() : undefined;
+    const myIds = myPoolIds();
+    const poolIds = mine ? myIds : undefined;
     const candidates = E.recommend(model, {
       mapId: cur.id,
       turn: state.phase === 'late' ? 'late' : 'early',
@@ -432,7 +555,7 @@
     const ctx = [cur.ko];
     if (state.enemies.length) ctx.push(`상대 ${state.enemies.length}명 반영`);
     if (state.allies.length) ctx.push(`아군 ${state.allies.length}명 시너지`);
-    ctx.push(mine ? `내 11렙 ${state.pool.length}종` : '전체 109종');
+    ctx.push(mine ? `내 11렙 ${myIds.length}종` : '전체 109종');
     ctx.push(PHASE_LABEL[state.phase] || PHASE_LABEL.early);
     if (state.slot) ctx.push(`내 ${state.slot}번 픽`);
     $('recContext').textContent = ctx.join(' · ');
@@ -441,16 +564,16 @@
     const best = candidates[0];
     const fact = $('factLine');
     if (!best) {
-      fact.innerHTML = mine && state.pool.length === 0
+      fact.innerHTML = mine && myIds.length === 0
         ? `<div>내 11렙 풀이 비어 있습니다. 위 <b>태그</b>로 불러오거나 <b>풀 편집</b>에서 체크하세요.</div>`
         : `<div>이 맵·상황에 남은 픽이 없습니다. 밴/픽을 지우거나 <b>전체 109종</b>으로 바꿔 보세요.</div>`;
     } else {
       const st = best.stat;
       const wrTxt = st ? `이 맵 ${st.sm.toFixed(1)}%(${E.fmtSets(st.sets)})` : `전역 ${(model.byId[best.id] || {}).wr}%`;
-      const cut = model.brawlers.length - state.pool.length;
+      const cut = model.brawlers.length - myIds.length;
       const bestWr = st ? (st.raw != null ? st.raw : st.sm) : (model.byId[best.id] || {}).wr;
       const head = mine
-        ? `11레벨 <b>${state.pool.length}종</b> 중 최적 픽: <b>${esc(ko(best.id))}</b>` + (cut > 0 ? ` — 풀 밖 ${cut}종은 후보에서 뺐다` : '')
+        ? `11레벨 <b>${myIds.length}종</b> 중 최적 픽: <b>${esc(ko(best.id))}</b>` + (cut > 0 ? ` — 풀 밖 ${cut}종은 후보에서 뺐다` : '')
         : `전체 <b>${model.brawlers.length}종</b> 기준 최적 픽: <b>${esc(ko(best.id))}</b>`;
       const sub = `${wrTxt} · 상대 ${state.enemies.length}명 · 아군 ${state.allies.length}명 반영. ` +
         (bestWr < 50
@@ -466,7 +589,10 @@
       const reasonTags = item.reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${esc(r)}</span>`).join('');
       const warnTags = item.warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${esc(w)}</span>`).join('');
       const build = b.build || ['추천 스타파워', '추천 가젯'];
-      const lvTag = mine ? `<span class="lv">11렙</span>` : '';
+      const slots = buildSlots(b);
+      const lvTag = (mine ? `<span class="lv">11렙</span>` : '') +
+        (state.free.indexOf(item.id) !== -1 && state.pool.indexOf(item.id) === -1
+          ? `<span class="lv free" title="경쟁전 이달의 무료 만렙">🎁 무료</span>` : '');
       const own = state.owned[b.id];
       const ownPill = Array.isArray(own)
         ? `<span class="build-pill"><b>내 보유</b> 스타파워 ${own[0]}/2 · 가젯 ${own[1]}/2</span>` : '';
@@ -490,6 +616,7 @@
             </div>
             <div class="rec-actions">
               <div class="rec-score"><span class="rs-lbl">추천도 </span>${item.fitPct}%</div>
+              <span class="rec-wr" title="이 맵 실측 승률">${effWr.toFixed(1)}%</span>
               <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">🚫 밴됨</button>
             </div>
           </div>
@@ -499,8 +626,8 @@
             ${warnTags}
           </div>
           <div class="build-row">
-            <span class="build-pill"><b>스타파워</b> ${esc(build[0])}</span>
-            <span class="build-pill"><b>가젯</b> ${esc(build[1])}</span>
+            <span class="build-pill"><b>${slots.star}스파</b> ${esc(build[0])}</span>
+            <span class="build-pill"><b>${slots.gadget}가젯</b> ${esc(build[1])}</span>
             ${ownPill}
           </div>
           <div class="playstyle-box">
@@ -538,22 +665,38 @@
   }
 
   // ── 모달 ────────────────────────────────────────────────────────────────
-  function openModal(targetType) {
+  function openModal(targetType, initialSearch) {
     state.modalTarget = targetType;
-    state.search = '';
+    state.search = String(initialSearch || '');
     state.roleFilter = '전체';
-    $('searchInput').value = '';
+    $('searchInput').value = state.search;
     const titles = { ban: '🚫 밴 브롤러 선택', ally: '🟦 아군 픽 선택', enemy: '🟥 상대 픽 선택' };
     $('modalTitle').textContent = titles[targetType];
     renderModalContent();
     $('modalBackdrop').classList.add('open');
-    setTimeout(() => $('searchInput').focus(), 60);
+    // 플로팅(작은 팝업)에서는 키보드가 창을 덮어서 자동 포커스를 하지 않는다.
+    setTimeout(() => { if (!state.search && !isCompact()) $('searchInput').focus(); }, 60);
   }
 
   function closeModal() { $('modalBackdrop').classList.remove('open'); }
 
+  // 검색 중(또는 플로팅에서 검색창에 포커스 중)에는 상단 메이저 메타 18 그리드를 접어
+  // 검색 결과를 모달 맨 위로 올린다. 검색어가 비면 다시 보인다.
+  function syncModalMajor() {
+    const el = $('modalMajor');
+    if (!el) return;
+    const typing = state.search.trim().length > 0 || (state.searchFocus && isCompact());
+    el.style.display = typing ? 'none' : '';
+  }
+
   function renderModalContent() {
     renderModalMajor();
+    syncModalMajor();
+    const sortSeg = $('sortSeg');
+    if (sortSeg) sortSeg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.sort === state.sort);
+      b.onclick = () => { state.sort = b.dataset.sort; renderModalContent(); };
+    });
     const rf = $('roleFilters');
     rf.innerHTML = model.meta.roles.map(r =>
       `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`
@@ -567,14 +710,22 @@
     const cur = model.mapById[state.mapId];
     const pool = new Set(state.pool);
 
+    const roleOrder = (model.meta.roles || []);
+    const roleIdx = (r) => { const i = roleOrder.indexOf(r); return i === -1 ? roleOrder.length : i; };
+    const mapSm = (b) => { const s = E.mapWrOf(model, b.id, cur.id); return s ? s.sm : b.wr; };
+    const cmp = {
+      // 추천순 — 이 맵 실측 승률(소표본 보정) 순, 기본값
+      reco: (a, b) => mapSm(b) - mapSm(a),
+      // 가나다 — 한글 이름 로케일 순
+      korean: (a, b) => String(a.ko).localeCompare(String(b.ko), 'ko') || mapSm(b) - mapSm(a),
+      // 역할군 — 전체/탱커/… 순으로 묶고 그 안에서 맵 승률 순
+      role: (a, b) => (roleIdx(a.role) - roleIdx(b.role)) || (mapSm(b) - mapSm(a)) || String(a.ko).localeCompare(String(b.ko), 'ko')
+    }[state.sort] || ((a, b) => mapSm(b) - mapSm(a));
     const list = model.brawlers.filter(b => {
       if (state.roleFilter !== '전체' && b.role !== state.roleFilter) return false;
       if (state.search && !searchHit(b.id, state.search)) return false;
       return true;
-    }).sort((a, b) => {
-      const as = E.mapWrOf(model, a.id, cur.id), bs = E.mapWrOf(model, b.id, cur.id);
-      return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
-    });
+    }).sort(cmp);
 
     $('brawlerGrid').innerHTML = list.map(b => {
       const isUsed = used.has(b.id);
@@ -702,8 +853,25 @@
     buildSearchIndex();
   }
 
+  // 태그 정규화 — '#ABC123', 'abc123', 그리고 친구 초대 링크/쿼리 통째 붙여넣기까지 받는다.
+  //   https://link.brawlstars.com/invite/friend/kr?tag=ABC123&token=...  →  ABC123
+  // token 은 버린다(서버로도 보내지 않는다). 브롤스타즈 태그는 O 를 쓰지 않으므로 O→0.
   function normTag(raw) {
-    return String(raw || '').trim().replace(/^#/, '').toUpperCase().replace(/O/g, '0');
+    let s = String(raw == null ? '' : raw).trim();
+    const m = s.match(/[?&]tag=([^&#\s]+)/i);
+    if (m) {
+      s = m[1];
+    } else if (/^https?:\/\//i.test(s) || /^link\./i.test(s)) {
+      try { s = new URL(s, location.href).searchParams.get('tag') || ''; } catch (e) { s = ''; }
+    }
+    try { s = decodeURIComponent(s); } catch (e) { /* % 가 깨진 입력은 그대로 둔다 */ }
+    return s.replace(/^#/, '').replace(/\s+/g, '').toUpperCase().replace(/O/g, '0');
+  }
+
+  // QR/텍스트에서 태그만 뽑기 — tag= 도, '#TAG' 도, 맨 태그도 받는다.
+  function tagFromText(text) {
+    const t = normTag(text);
+    return /^[0-9A-Z]{6,14}$/.test(t) ? t : '';
   }
 
   // 공식 API(/v1/players/%23TAG) JSON → 내 풀(파워 11만) + 보유 스타파워/가젯 수
@@ -728,6 +896,9 @@
   }
 
   async function loadTag() {
+    // 입력창에 친구 초대 링크를 통째로 붙였어도 여기서 tag= 만 뽑아 쓴다.
+    const inputEl = $('tagInput');
+    if (inputEl && String(inputEl.value || '').trim()) state.tag = normTag(inputEl.value);
     const tag = normTag(state.tag);
     const base = (state.apiBase || defaultApiBase()).replace(/\/+$/, '');
     if (!tag) {
@@ -763,6 +934,86 @@
     }
   }
 
+  // ── QR 스샷 · 친구 초대 링크 → 태그 ──────────────────────────────────────
+  // 브롤스타즈 '내 QR 코드' 는 https://link.brawlstars.com/invite/friend/kr?tag=<TAG>&token=<TOKEN>.
+  // 판독은 브라우저 안에서만 하고(서버 전송 없음), token 은 버리고 tag 만 쓴다.
+  function setQrStatus(msg, isErr, ok) {
+    const el = $('qrStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'pool-status ' + (isErr ? 'err' : ok ? 'ok' : '');
+  }
+
+  function loadImageFromUrl(src) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error('이미지를 열 수 없습니다'));
+      img.src = src;
+    });
+  }
+
+  // 1) BarcodeDetector(안드로이드 크롬) → 2) jsQR 폴백(iOS Safari 등)
+  async function decodeQr(blob) {
+    if (!blob) return '';
+    if ('BarcodeDetector' in window) {
+      try {
+        const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        const bmp = await createImageBitmap(blob);
+        const hit = await det.detect(bmp);
+        if (bmp && bmp.close) bmp.close();
+        if (hit && hit.length && hit[0].rawValue) return String(hit[0].rawValue);
+      } catch (e) { /* 미지원 포맷·권한 → jsQR 로 */ }
+    }
+    if (typeof window.jsQR !== 'function') return '';
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await loadImageFromUrl(url);
+      const max = 900;
+      const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round((img.width || 1) * scale));
+      const h = Math.max(1, Math.round((img.height || 1) * scale));
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      if (!cx) return '';
+      cx.drawImage(img, 0, 0, w, h);
+      const px = cx.getImageData(0, 0, w, h);
+      const found = window.jsQR(px.data, w, h, { inversionAttempts: 'attemptBoth' });
+      return found && found.data ? String(found.data) : '';
+    } catch (e) {
+      return '';
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // 이미지 → QR 문자열 → 태그 → 바로 조회까지. 실패하면 이유를 친절하게 남긴다.
+  async function loadQrImage(blob, via) {
+    if (!blob) { setQrStatus('이미지를 찾지 못했습니다 — QR 파일을 다시 올려 주세요.', true); return; }
+    setQrStatus('QR 판독 중… (이 브라우저 안에서만 처리하고 이미지는 서버로 안 보냅니다)');
+    const text = await decodeQr(blob);
+    const tag = tagFromText(text);
+    if (!tag) {
+      setQrStatus('QR을 못 읽었습니다 — 브롤스타즈 “내 QR 코드” 화면을 크게 캡처해 다시 올려 주세요.', true);
+      return;
+    }
+    state.tag = tag;
+    localStorage.setItem(LS.tag, tag);
+    const ti = $('tagInput');
+    if (ti) ti.value = tag;
+    setQrStatus(`QR에서 태그 ${tag} 를 찾았습니다 (${via || 'QR'}) — 바로 조회합니다.`, false, true);
+    await loadTag();
+  }
+
+  // 태그 패널을 시트로 올리고 내린다(플로팅 전용 — 넓은 화면은 카드 그대로).
+  function openPoolSheet(on) {
+    document.body.classList.toggle('pool-sheet', !!on);
+    const panel = $('poolPanel');
+    if (panel) panel.style.display = on ? 'block' : 'none';
+    if (on) renderPool();
+  }
+
   // ── 헬퍼 ────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
   function ko(id) { const b = model.byId[id]; return b ? b.ko : id; }
@@ -783,7 +1034,8 @@
   }
   function chip(id) {
     const b = model.byId[id];
-    return b ? `${portrait(b, 22)}${esc(b.ko)}` : esc(id);
+    return b ? `${portrait(b, 22)}<span class="slot-nm">${esc(b.ko)}</span>`
+      : `<span class="slot-nm">${esc(id)}</span>`;
   }
 
   // ── 플로팅(초컴팩트) ────────────────────────────────────────────────────
@@ -797,6 +1049,7 @@
     const on = isCompact();
     document.body.classList.toggle('compact', on);
     document.body.dataset.step = String(state.step);
+    if (!on) document.body.classList.remove('pool-sheet');
     const btn = $('btnCompact');
     if (btn) btn.classList.toggle('on', on);
     renderSteps();
@@ -853,9 +1106,75 @@
   // ── 이벤트 ──────────────────────────────────────────────────────────────
   function bind() {
     $('searchInput').oninput = (e) => { state.search = e.target.value; renderModalContent(); };
+    $('searchInput').onfocus = () => { state.searchFocus = true; syncModalMajor(); };
+    $('searchInput').onblur = () => { state.searchFocus = false; syncModalMajor(); };
     $('btnCloseModal').onclick = closeModal;
     $('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
-    $('btnReset').onclick = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
+    const doReset = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
+    $('btnReset').onclick = doReset;
+
+    // ── 플로팅 1줄 도구막대 ──
+    const fPool = $('fPoolMode');
+    if (fPool) fPool.onclick = () => {
+      state.poolMode = state.poolMode === 'mine' ? 'all' : 'mine';
+      localStorage.setItem(LS.poolMode, state.poolMode);
+      renderAll();
+    };
+    const fTag = $('fTag');
+    if (fTag) fTag.onclick = () => openPoolSheet(!document.body.classList.contains('pool-sheet'));
+    const fReset = $('fReset');
+    if (fReset) fReset.onclick = doReset;
+    const fExit = $('fExit');
+    if (fExit) fExit.onclick = () => {
+      state.compact = false;
+      localStorage.setItem(LS.compact, '0');
+      applyCompact();
+    };
+    const pClose = $('btnPoolClose');
+    if (pClose) pClose.onclick = () => openPoolSheet(false);
+
+    // 플로팅 2단계: 이름 검색창에 치면 그 팀의 브롤러 선택 모달을 검색어와 함께 바로 연다.
+    const fs = $('floatSearch');
+    if (fs) fs.oninput = () => {
+      const v = fs.value.trim();
+      if (!v) return;
+      fs.value = '';
+      openModal(state.pickTarget, v);
+    };
+
+    // ── QR 스샷 · 클립보드 붙여넣기 ──
+    const qf = $('qrFile');
+    if (qf) qf.onchange = () => {
+      const f = qf.files && qf.files[0];
+      if (f) loadQrImage(f, 'QR 스샷');
+      qf.value = '';
+    };
+    const qp = $('btnQrPaste');
+    if (qp) qp.onclick = async () => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('unsupported');
+        const items = await navigator.clipboard.read();
+        for (const it of items) {
+          const type = (it.types || []).find(t => /^image\//.test(t));
+          if (type) { loadQrImage(await it.getType(type), '클립보드'); return; }
+        }
+        setQrStatus('클립보드에 이미지가 없습니다 — QR 스샷을 복사한 뒤 다시 눌러 주세요.', true);
+      } catch (e) {
+        setQrStatus('브라우저가 클립보드 이미지 읽기를 막았습니다. 입력창을 길게 눌러 붙여넣거나 QR 파일을 올려 주세요.', true);
+      }
+    };
+    // 문서 어디서든 이미지를 붙여넣으면(=QR 스샷) 바로 판독한다. 텍스트는 그대로 둔다.
+    document.addEventListener('paste', (ev) => {
+      const dt = ev.clipboardData;
+      if (!dt) return;
+      const items = Array.from(dt.items || []);
+      const it = items.find(x => x.kind === 'file' && /^image\//.test(x.type));
+      if (!it) return;
+      ev.preventDefault();
+      const f = it.getAsFile ? it.getAsFile() : null;
+      if (f) loadQrImage(f, '붙여넣기');
+    });
+
     $('btnCompact').onclick = () => {
       state.compact = !isCompact();
       localStorage.setItem(LS.compact, state.compact ? '1' : '0');
@@ -878,7 +1197,13 @@
       try { if ($('poolGrid').scrollIntoView) $('poolGrid').scrollIntoView({ block: 'nearest' }); } catch (e) {}
     };
     $('tagInput').oninput = (e) => {
-      state.tag = normTag(e.target.value);
+      let v = e.target.value;
+      // 친구 초대 링크/쿼리를 통째로 붙였으면 입력창을 태그만 남기고 바꿔 준다.
+      if (/[?&]tag=/i.test(v) || /^https?:\/\//i.test(v) || /^#/.test(v)) {
+        const t = normTag(v);
+        if (t) { v = t; e.target.value = t; }
+      }
+      state.tag = normTag(v);
       localStorage.setItem(LS.tag, state.tag);
     };
     $('apiBaseInput').oninput = (e) => {
@@ -918,5 +1243,12 @@
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);
   } catch (e) {}
-  load().then(() => { if (model) buildNameIndex(); });
+  load().then(() => {
+    if (!model) return;
+    buildNameIndex();                 // 태그 조회가 브롤러 이름을 맞출 수 있게 먼저
+    if (pendingTag) loadTag();        // ?tag= 로 들어왔으면 바로 내 11렙 풀 조회
+  });
+
+  // 점검·테스트용 최소 노출 — 태그 파싱과 빌드 자리수만 밖에서 확인할 수 있게 한다(비밀값 없음).
+  window.BsroDebug = { normTag: normTag, tagFromText: tagFromText, buildSlots: buildSlots };
 })();

@@ -139,6 +139,57 @@ ok(/id="slotSeg"/.test(html) && /function renderDraftSlot/.test(app) && /const D
 ok(/function decompose/.test(app) && /JONG_PART/.test(app) && /function searchHit/.test(app),
   '한글 자모·겹받침·초성 검색 없음');
 
+// ── 2026-12-10 플로팅 280×460 초압축 · 검색/정렬 · QR · 무료 만렙 ─────────
+// 화면 구조가 실제로 연결돼 있는지만 본다(동작은 test-web / test-qr 이 검사).
+ok(/class="fhead"/.test(html) && /id="fPoolMode"/.test(html) && /id="fExit"/.test(html),
+  '플로팅 1줄 도구막대(11렙/전체·태그·새 판·일반뷰) 없음');
+ok(/body\.compact \.fhead/.test(html) && /body\.compact header \{ display: none; \}/.test(html),
+  '플로팅에서 긴 제목 헤더를 접는 규칙 없음');
+ok(/body\.compact \.pool-card \{ display: none; \}/.test(html) && /body\.compact\.pool-sheet \.pool-card/.test(html),
+  '플로팅에서 내 풀 카드를 시트로 접는 규칙 없음');
+ok(/id="pickTargetSeg"/.test(html) && /body\.compact \.picks-card\[data-target/.test(html),
+  '플로팅 2단계 아군/상대 넣기 전환 없음');
+ok(/id="floatSearch"/.test(html) && /id="sortSeg"/.test(html) && /data-sort="korean"/.test(html) && /data-sort="role"/.test(html),
+  '픽 선택 검색줄 / 정렬 세그(추천순·가나다·역할군) 없음');
+ok(/\.role-filters \{ display: flex; flex-wrap: wrap;/.test(html), '역할군 칩이 줄바꿈되지 않아 잘릴 수 있음');
+ok(/function syncModalMajor/.test(app) && /state\.searchFocus/.test(app), '검색 중 메이저 그리드를 접는 로직 없음');
+ok(/data-sort|state\.sort/.test(app) && /localeCompare\(String\(b\.ko\)/.test(app), '정렬 구현 없음');
+// QR: 브라우저 판독 + jsQR 폴백 번들 + 프리캐시 + 친구 링크 파싱
+ok(/id="qrFile"/.test(html) && /accept="image\/\*"/.test(html) && /id="btnQrPaste"/.test(html),
+  'QR 스샷 업로드/클립보드 버튼 없음');
+ok(/src="vendor\/jsQR\.js"/.test(html), 'index.html 에 jsQR 폴백 번들이 연결되지 않음');
+const jsqrPath = path.join(ROOT, 'vendor', 'jsQR.js');
+ok(fs.existsSync(jsqrPath), 'vendor/jsQR.js 없음');
+if (fs.existsSync(jsqrPath)) {
+  const jsqr = fs.readFileSync(jsqrPath, 'utf8');
+  ok(jsqr.length > 50000 && /jsQR/.test(jsqr), 'vendor/jsQR.js 가 jsQR 번들이 아님');
+  ok(!/(src|href)="https?:/.test(jsqr), 'vendor/jsQR.js 가 외부 자원을 부름');
+}
+ok(/BarcodeDetector/.test(app) && /window\.jsQR\(/.test(app), 'BarcodeDetector→jsQR 폴백 판독 경로 없음');
+ok(/function decodeQr/.test(app) && /function tagFromText/.test(app) && /function normTag/.test(app),
+  'QR→태그 추출 구현 없음');
+ok(/\[\?&\]tag=/.test(app), '친구 초대 링크(?tag=) 파싱 없음');
+ok(/q\.get\('tag'\)/.test(app), '?tag= 쿼리로 풀 자동 조회하는 경로 없음');
+ok(/addEventListener\('paste'/.test(app) && /clipboard\.read/.test(app), '클립보드 이미지 붙여넣기/읽기 없음');
+const swSrc = read('sw.js');
+ok(/'\.\/vendor\/jsQR\.js'/.test(swSrc), 'sw.js 프리캐시에 vendor/jsQR.js 없음');
+// 이달의 무료 만렙(경쟁전 6종)
+ok(/id="freeGrid"/.test(html) && /이달의 무료 만렙/.test(html), '이달의 무료 만렙 UI 없음');
+ok(/function monthKey/.test(app) && /function myPoolIds/.test(app) && /function toggleFree/.test(app),
+  '무료 만렙(월별 6종) 로직 없음');
+ok(/🎁 무료/.test(app) || /lv free/.test(html), '무료 만렙 배지 없음');
+ok(/state\.free\.length >= 6/.test(app), '무료 만렙 6종 상한 없음');
+// 스파/가젯 세팅을 1·2번 자리로 표기(플로팅 1·2·3순위 전부)
+ok(/function buildSlots/.test(app) && /\$\{slots\.star\}스파/.test(app) && /\$\{slots\.gadget\}가젯/.test(app),
+  '스파/가젯 1·2번 자리 표기 없음');
+ok(/data\/curated-ko\.json/.test(app), '스파/가젯 순서 공식 명칭 목록을 읽지 않음');
+ok(!/\.build-row,|#recList[^{}]*\.build-row[^{}]*\{[^}]*display:\s*none/.test(html),
+  '플로팅 2·3순위에서 스파/가젯 줄을 숨기고 있음');
+// 플로팅 미리보기: 실제 팝업 크기 프레임
+const fp = fs.existsSync(path.join(ROOT, 'dev', 'float-preview.html')) ? read('dev/float-preview.html') : '';
+ok(/300[×x]460/.test(fp) && /280[×x]450/.test(fp), 'dev/float-preview.html 에 300×460 / 280×450 프레임 없음');
+ok(/scrollHeight/.test(fp) && /clientHeight/.test(fp), 'dev/float-preview.html 에 스크롤 실측 없음');
+
 // 개인 계정 비노출 — 코드/데이터/문서에 플레이어 태그가 박혀 있으면 안 된다.
 // 이 사이트는 "방문자가 자기 태그를 넣는" 구조라 어떤 태그도 기본값으로 들어가지 않는다.
 // 검사는 특정 태그를 적지 않고 **브롤스타즈 태그 문자셋**([0289PYLQGRJCUV], O 제외) 8~12자

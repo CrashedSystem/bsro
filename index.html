@@ -220,6 +220,14 @@
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
   }
   .pool-chip.on { background: var(--good-dim); border-color: var(--good); color: var(--text); }
+  /* 이달의 무료 만렙 — 경쟁전이 매달 빌려 주는 6종 */
+  .free-box { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
+  .free-head { font-size: 11.5px; font-weight: 800; color: var(--gold); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .free-head .free-sub { font-weight: 400; color: var(--muted); font-size: 10.5px; }
+  .free-grid { max-height: 28vh; }
+  .free-chip { border-color: rgba(245, 185, 50, 0.35); }
+  .free-chip.on { background: var(--gold-dim); border-color: var(--gold); color: var(--text); }
+  .lv.free { background: var(--gold-dim); color: var(--gold); margin-left: 3px; }
 
   /* Mode pills */
   .mode-tabs {
@@ -334,6 +342,7 @@
   .slot-chip.filled.ally { background: var(--ally-dim); border: 1px solid var(--ally); color: var(--text); }
   .slot-chip.filled.enemy { background: var(--enemy-dim); border: 1px solid var(--enemy); color: var(--text); }
   .slot-chip .x { opacity: 0.7; font-size: 12px; }
+  .slot-chip .plus { display: none; }   /* 플로팅(이름을 접는 창)에서만 '+' 를 보인다 */
 
   /* 밴 TOP 3 */
   .ban-box { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
@@ -510,7 +519,8 @@
     width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
     background: var(--surface-2); color: var(--text); font-size: 14px; margin-bottom: 8px; outline: none;
   }
-  .role-filters { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+  /* 역할군 칩은 좁은 플로팅 창에서도 절대 잘리지 않게 줄바꿈한다 */
+  .role-filters { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 6px; margin-bottom: 8px; }
   .role-filters::-webkit-scrollbar { display: none; }
   .role-chip {
     flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
@@ -518,6 +528,9 @@
     font-size: 12px; cursor: pointer;
   }
   .role-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
+  /* 정렬 세그: 추천순 | 가나다 | 역할군 */
+  #sortSeg { display: flex; width: 100%; margin-bottom: 8px; }
+  #sortSeg button { flex: 1 1 0; }
   .brawler-grid {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
     overflow-y: auto; padding-right: 2px; -webkit-overflow-scrolling: touch;
@@ -543,151 +556,237 @@
   .data-version { font-size: 11px; color: var(--muted); font-weight: 400; align-self: center; }
   .b-item .pt { margin: 0 auto 4px; }
 
-  /* ── 플로팅 창(초컴팩트) ──────────────────────────────────────────────────
-     안드로이드 '팝업 화면'은 260~380px 폭이라 데스크톱 여백을 그대로 쓰면 스크롤만 남는다.
-     수동 토글(body.compact)과 자동(@media 아래 동일 규칙) 두 경로를 둔다. */
-  /* 플로팅 모드를 데스크톱에서 켜도 전화 폭으로 보이게 (팝업 창에서는 어차피 이보다 좁다) */
-  body.compact .wrap { padding: 6px 8px calc(12px + env(safe-area-inset-bottom)); max-width: 480px; }
-  body.compact header { gap: 4px; margin-bottom: 6px; }
-  body.compact h1 { font-size: 12.5px; }
-  body.compact .badge-season { display: none; }
-  body.compact .data-version { display: none; }
-  body.compact .head-actions { gap: 4px; }
-  body.compact .btn-reset { padding: 3px 7px; font-size: 10.5px; border-radius: 7px; }
-  body.compact .card { padding: 8px; border-radius: 10px; }
-  body.compact .pool-card { margin-bottom: 8px; }
-  body.compact .sec-head { margin-bottom: 6px; }
-  body.compact .sec-title { font-size: 13px; }
-  body.compact .sec-sub { font-size: 10.5px; }
-  body.compact .pool-line { display: none; }
-  /* 260px 폭에서 '전체/내 11렙' 세그가 카드 밖으로 삐져나오지 않게: 제목과 세그를 위아래로 */
-  body.compact .pool-head { flex-direction: column; align-items: stretch; gap: 6px; }
-  body.compact .pool-head .seg { align-self: stretch; }
-  body.compact #poolSeg { width: 100%; }
-  body.compact #poolSeg button { flex: 1 1 0; padding: 4px 4px; font-size: 11px; text-align: center; }
-  body.compact .mode-tabs { margin-bottom: 6px; padding-bottom: 2px; }
-  body.compact .mode-pill { padding: 4px 9px; font-size: 11.5px; }
-  body.compact .map-grid { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-  body.compact .map-grid::-webkit-scrollbar { display: none; }
-  body.compact .map-btn { flex: 0 0 auto; min-width: 84px; padding: 5px 7px; border-radius: 9px; }
-  body.compact .map-name { font-size: 11.5px; margin: 0; }
-  body.compact .map-en { display: none; }
-  body.compact .map-info-bar { margin-top: 6px; padding: 5px 7px; font-size: 10.5px; gap: 1px; }
-  body.compact .map-desc { display: none; }
-  body.compact .mi-src { display: none; }
-  body.compact .controls-row { margin-bottom: 8px; }
-  body.compact .seg { padding: 2px; border-radius: 8px; }
-  body.compact .seg button { padding: 4px 6px; font-size: 11px; border-radius: 6px; }
-  body.compact .controls-row .seg { flex: 1 1 100%; }
-  body.compact .controls-row .seg button { flex: 1 1 0; }
-  body.compact .draft-group { margin-bottom: 8px; }
-  body.compact .draft-label { font-size: 11px; margin-bottom: 4px; }
-  body.compact .slot-chip { padding: 2px 7px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
-  body.compact .slot-chip .pt { width: 18px !important; height: 18px !important; border-radius: 5px; }
-  body.compact .ban-box { gap: 4px; margin-top: 6px; }
-  body.compact .ban-row { padding: 3px 5px; font-size: 11px; gap: 4px; }
-  body.compact .ban-row button { padding: 3px 8px; font-size: 11px; }
-  body.compact .fact-line { padding: 6px 8px; font-size: 11.5px; margin-bottom: 6px; }
-  body.compact .rec-list { gap: 6px; }
-  body.compact .rec-card { padding: 8px; border-radius: 10px; }
-  body.compact .rec-top { margin-bottom: 4px; gap: 4px; }
-  body.compact .rec-name { font-size: 14px; min-width: 0; flex: 0 1 auto; }
-  /* 260px 폭에서 이름이 잘리지 않게 역할 칩은 숨긴다(역할·티어는 넓은 화면에서) */
-  body.compact .rec-role { display: none; }
-  body.compact .rec-score { font-size: 13px; }
-  body.compact .rec-score .rs-lbl { display: none; }
-  body.compact .rec-actions { gap: 4px; }
-  body.compact .rec-ban { font-size: 9.5px; padding: 2px 5px; border-radius: 6px; }
-  body.compact .rec-name-wrap { gap: 5px; }
-  body.compact .rec-name-wrap .pt { width: 28px !important; height: 28px !important; margin-right: 2px; }
-  body.compact .rec-rank { width: 19px; height: 19px; font-size: 12px; border-radius: 5px; }
-  body.compact .reason-pill { font-size: 10.5px; padding: 2px 6px; }
-  body.compact .rec-reasons { margin-bottom: 5px; gap: 4px; }
-  body.compact .build-row { margin-bottom: 5px; gap: 4px; }
-  body.compact .build-pill { font-size: 10.5px; padding: 3px 6px; }
-  body.compact .playstyle-box { padding: 6px 7px; font-size: 11px; }
-  body.compact .playstyle-box .ps-title { display: none; }
-  body.compact .trio-box { margin-top: 6px; padding: 6px 8px; font-size: 11px; }
-  body.compact .trio-box div { font-size: 10.5px; }
-  body.compact .hint-bar { font-size: 10.5px; margin-top: 8px; }
-  body.compact .major-box { margin-top: 5px; }
-  body.compact .major-head { font-size: 10px; margin-bottom: 3px; }
-  body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
-  body.compact .mj { padding: 2px 1px; border-radius: 7px; }
-  body.compact .mj .pt { width: 24px !important; height: 24px !important; }
-  body.compact .mj .mj-n { font-size: 9px; }
-  body.compact .mj .mj-w { font-size: 8px; }
-  body.compact .underdog { font-size: 10.5px; padding: 2px 7px; margin-bottom: 4px; }
-  body.compact .steps { margin-bottom: 5px; }
-  body.compact .layout { gap: 6px; }
-  body.compact .sec-count {
-    font-family: "Barlow Condensed", sans-serif; font-size: 12px; font-weight: 700;
-    color: var(--muted); margin-left: 2px;
+  /* ── 플로팅(팝업) 초압축 레이아웃 ─────────────────────────────────────────
+     실제 안드로이드 '팝업 화면' 창은 280×450 ~ 320×500px 다. 이 창에서 1·2·3
+     단계가 세로 스크롤 0 으로 들어가게 맞춘 밀도:
+       · 머리말 2줄(도구막대 + 스텝바) ≈ 46px — 긴 제목·시즌 배지·설치 배너·내 풀 카드는 접는다.
+       · 글자 8.5~12px, 카드 패딩 3~4px, 간격 2~3px, 초상화 15~22px.
+     수동 토글(body.compact)과 자동(@media max-width:420px) 두 경로 모두 같은 규칙을 쓴다. */
+  /* 1줄 도구막대는 플로팅에서만 보인다(넓은 화면은 기존 header). */
+  .fhead { display: none; }
+  .fbtn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 6px; font-size: 10px; font-weight: 700; line-height: 1;
+    padding: 2px 6px; height: 20px; white-space: nowrap; cursor: pointer; flex: 0 0 auto;
   }
-  body.compact .modal { max-height: 92vh; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
-  body.compact .brawler-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  body.compact .b-item { padding: 5px 3px; border-radius: 8px; }
-  body.compact .b-item .b-name { font-size: 11.5px; }
-  body.compact .b-item .b-meta { font-size: 9.5px; }
-  body.compact .b-item .pt { width: 26px !important; height: 26px !important; }
-  body.compact .search-input { padding: 6px 9px; font-size: 12.5px; margin-bottom: 6px; }
-  body.compact .modal-head h2 { font-size: 14px; }
+  .fbtn.on { background: var(--gold); color: #111; border-color: var(--gold); }
+  .fbtn.grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pick-target { display: none; }
+  .float-search { display: none; }
+  .pool-close { display: none; }
+  .rec-wr { display: none; }
+  .qr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .qr-btn { display: inline-block; position: relative; }
+  .qr-faq {
+    margin: 8px 0 0; padding: 7px 9px; border-radius: 9px;
+    background: var(--good-dim); border: 1px solid rgba(34, 197, 94, 0.35);
+    font-size: 11px; line-height: 1.45; color: var(--text);
+  }
+  .qr-faq b { color: var(--good); }
 
-  /* 플로팅에서는 내 풀 줄을 한 줄로 접어 스텝 카드 높이를 벌어 준다 */
-  body.compact .pool-card { padding: 4px 6px; }
+  body.compact .wrap { padding: 3px 4px calc(6px + env(safe-area-inset-bottom)); max-width: 340px; }
+  body.compact header { display: none; }
+  body.compact .fhead { display: flex; align-items: center; gap: 3px; margin: 0 0 3px; }
+
+  /* 2줄: ◀ [1·맵] [2·픽] [3·추천] ▶ */
+  body.compact .steps {
+    display: flex; align-items: center; gap: 2px; margin: 0 0 3px; padding: 0;
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+  }
+  body.compact .step-tabs { padding: 1px; gap: 2px; border-radius: 6px; }
+  body.compact .step-tabs button { font-size: 10px; font-weight: 800; padding: 2px 0; border-radius: 5px; }
+  body.compact .step-arrow { width: 20px; height: 20px; border-radius: 6px; font-size: 9px; }
+
+  /* 카드 밀도 */
+  body.compact .layout { gap: 3px; }
+  body.compact .card { padding: 3px 4px; border-radius: 7px; }
+  body.compact .sec-head { margin: 0 0 2px; }
+  body.compact .sec-title { font-size: 10px; gap: 3px; }
+  body.compact .sec-sub { display: none; }
+  body.compact .sec-count { font-size: 9.5px; margin-left: 1px; }
+
+  /* 내 풀은 도구막대 [11렙/전체]·[태그] 버튼 뒤로 접고, 탭하면 아래에서 시트로 올린다. */
+  body.compact .pool-card { display: none; }
+  body.compact.pool-sheet .pool-card {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    max-height: 88vh; overflow-y: auto; margin: 0; padding: 8px;
+    border-radius: 14px 14px 0 0; border-color: var(--gold);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  }
   body.compact .pool-head { flex-direction: row; align-items: center; gap: 4px; }
   body.compact .pool-head .sec-title { display: none; }
-  body.compact .pool-actions { flex-wrap: nowrap; gap: 4px; }
-  body.compact .pool-actions .btn-reset { padding: 3px 6px; font-size: 10px; white-space: nowrap; }
-  body.compact .hint-bar { display: none; }
-  /* 스텝 카드가 화면 높이 안에 들어오게: 보조 설명·표본줄·그리드 승률숫자·2·3순위 빌드는 접는다 */
-  body.compact .sec-sub { display: none; }
-  body.compact .mi-sample { display: none; }
-  body.compact .mj-w { display: none; }
-  body.compact .card { padding: 6px; }
-  body.compact .sec-head { margin-bottom: 4px; }
-  body.compact .rec-card:not(.top1) .build-row,
-  body.compact .rec-card:not(.top1) .playstyle-box { display: none; }
-  body.compact .trio-box { display: none; }
+  body.compact.pool-sheet .pool-head { flex-wrap: wrap; }
+  body.compact.pool-sheet .pool-head .sec-title { display: flex; font-size: 12px; }
+  body.compact .pool-head .seg { align-self: auto; }
+  body.compact #poolSeg { width: auto; }
+  body.compact #poolSeg button { flex: 0 1 auto; padding: 2px 6px; font-size: 10px; }
+  body.compact .pool-close { display: inline-block; margin-left: auto; }
+  body.compact .pool-actions { flex-wrap: wrap; gap: 3px; }
+  body.compact .pool-actions .btn-reset { padding: 3px 6px; font-size: 10px; }
+  body.compact .pool-line { display: none; }
+  body.compact .pool-panel { margin-top: 6px; padding-top: 6px; }
+  body.compact .panel-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  body.compact .field input { padding: 4px 6px; font-size: 11px; }
+  body.compact .pool-grid { max-height: 32vh; }
+  body.compact .pool-chip { font-size: 10px; padding: 2px 5px; }
+  body.compact .free-box { margin-top: 6px; padding-top: 5px; }
+  body.compact .free-head { font-size: 10px; gap: 3px; }
+  body.compact .free-head .free-sub { font-size: 9px; }
+  body.compact .free-grid { max-height: 24vh; }
+  body.compact .lv.free { display: inline; }
+  body.compact .qr-actions { gap: 4px; margin-top: 6px; }
+  body.compact .qr-actions .btn-reset { padding: 3px 6px; font-size: 10px; }
+  body.compact .qr-faq { font-size: 10px; padding: 5px 7px; margin-top: 6px; }
 
-  /* 아주 좁은 창(260px 급)에서만: 밴 머리말·상위 4픽 줄을 접어 카드를 화면 높이에 맞춘다 */
-  @media (max-width: 360px) {
-    body.compact .mi-top, body.compact .ban-head { display: none; }
+  /* Step 1 — 맵 & 밴 */
+  body.compact .map-card .sec-head { display: none; }
+  body.compact .mode-tabs { gap: 3px; margin-bottom: 2px; padding-bottom: 0; }
+  body.compact .mode-pill { padding: 1px 5px; font-size: 9.5px; border-radius: 5px; font-weight: 700; }
+  body.compact .map-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px; overflow: visible; padding: 0;
+  }
+  body.compact .map-btn { padding: 2px 5px; border-radius: 5px; min-width: 0; }
+  body.compact .map-name { font-size: 10.5px; margin: 0; }
+  body.compact .map-en { display: none; }
+  body.compact .map-info-bar { margin-top: 2px; padding: 1px 4px; font-size: 9px; border-radius: 5px; gap: 0; }
+  body.compact .map-info-bar .mi-top,
+  body.compact .map-desc,
+  body.compact .mi-src,
+  body.compact .mi-sample,
+  body.compact .mi-why { display: none; }
+  body.compact .mi-terrain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 밴·픽 슬롯: 초소형 초상화 1줄(이름·✕ 는 접는다 — 눈으로 구분된다) */
+  body.compact .draft-label { font-size: 9.5px; margin-bottom: 1px; }
+  body.compact .draft-label .expect { display: none; }
+  body.compact .slots-row { gap: 3px; flex-wrap: nowrap; }
+  body.compact .slot-chip {
+    padding: 0 2px; font-size: 9.5px; border-radius: 5px; gap: 1px; justify-content: center;
+  }
+  body.compact .slot-chip .pt { width: 17px !important; height: 17px !important; border-radius: 4px; margin-right: 0 !important; }
+  body.compact .slot-chip .slot-nm,
+  body.compact .slot-chip .x { display: none; }
+  body.compact .slot-chip .plus { display: inline; font-size: 11px; line-height: 1; padding: 0 3px; }
+  body.compact .slot-chip[data-act^="add-"] { min-width: 18px; }
+
+  /* 메이저 메타: 6열 초밀집(초상화 21px + 이름 8px), 승률 숫자는 접는다 */
+  body.compact .major-box { margin-top: 2px; }
+  body.compact .major-head { display: none; }
+  body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  body.compact .mj { padding: 1px 0; border-radius: 5px; gap: 0; }
+  body.compact .mj .pt { width: 27px !important; height: 27px !important; }
+  body.compact .mj .mj-n { font-size: 9.5px; line-height: 1.15; }
+  body.compact .mj .mj-w { display: none; }
+
+  /* 밴 TOP 3 — 한 줄 18px */
+  body.compact .ban-box { gap: 2px; margin-top: 2px; }
+  body.compact .ban-head { display: none; }
+  body.compact .ban-row { padding: 1px 4px; font-size: 10px; gap: 3px; border-radius: 5px; height: 20px; }
+  body.compact .ban-row .bi { width: 12px; height: 12px; font-size: 8px; border-radius: 3px; }
+  body.compact .ban-row .bn { font-size: 10px; }
+  body.compact .ban-row .bm { font-size: 8.5px; }
+  body.compact .ban-row button { padding: 1px 5px; font-size: 9px; border-radius: 4px; }
+
+  /* Step 2 — 내 번호 · 아군/상대 · 메이저 원탭 · 검색 */
+  body.compact .picks-card .sec-head { display: none; }
+  body.compact .draft-slot { margin-bottom: 2px; }
+  body.compact .slot-head { display: none; }
+  body.compact .slot-seg { margin-top: 0; }
+  body.compact .slot-seg button { padding: 1px 0; font-size: 10px; }
+  body.compact .slot-hint { display: none; }
+  body.compact .controls-row { margin-bottom: 2px; }
+  body.compact .seg { padding: 1px; border-radius: 6px; }
+  body.compact .seg button { padding: 1px 4px; font-size: 9.5px; border-radius: 4px; }
+  body.compact .draft-group { margin-bottom: 2px; }
+  body.compact .pick-target { display: flex; margin-bottom: 2px; }
+  body.compact .pick-target button { flex: 1 1 0; }
+  body.compact .picks-card[data-target="ally"] .draft-group[data-team="enemy"],
+  body.compact .picks-card[data-target="enemy"] .draft-group[data-team="ally"] { display: none; }
+  body.compact .float-search { display: flex; gap: 3px; margin-top: 2px; }
+  body.compact .float-search input {
+    width: 100%; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 10px; outline: none;
   }
 
+  /* Step 3 — 팩트 1줄 + 1순위 카드(스파·가젯·이유까지) + 2·3순위 한 줄씩 */
+  body.compact .rec-card.s3 .sec-head { display: none; }
+  body.compact .fact-line { padding: 2px 4px; font-size: 9.5px; margin-bottom: 2px; border-radius: 5px; line-height: 1.35; }
+  body.compact .fact-line .fact-sub { display: none; }
+  body.compact .rec-list { gap: 3px; }
+  body.compact #recList .rec-card { padding: 3px 4px; border-radius: 6px; }
+  body.compact #recList .rec-card.top1 { padding: 4px 5px; }
+  body.compact .rec-top { margin-bottom: 2px; gap: 3px; }
+  body.compact .rec-name-wrap { gap: 3px; }
+  body.compact .rec-name-wrap .pt { width: 22px !important; height: 22px !important; margin-right: 1px; }
+  body.compact #recList .rec-card.top1 .rec-name-wrap .pt { width: 30px !important; height: 30px !important; }
+  body.compact .rec-rank { width: 14px; height: 14px; font-size: 9px; border-radius: 4px; }
+  body.compact #recList .rec-card.top1 .rec-rank { width: 17px; height: 17px; font-size: 11px; }
+  body.compact .rec-name { font-size: 12px; }
+  body.compact #recList .rec-card.top1 .rec-name { font-size: 14px; }
+  body.compact .lv { font-size: 8px; padding: 0 3px; margin-left: 2px; }
+  body.compact .rec-role { display: none; }
+  /* 추천도(정렬 기준) 와 맵 실측 승률을 둘 다 작게 — 순서가 튀지 않게 */
+  body.compact .rec-score {
+    display: inline; font-family: "Barlow Condensed", sans-serif;
+    font-size: 12px; font-weight: 700; color: var(--gold); white-space: nowrap;
+  }
+  body.compact .rec-score .rs-lbl {
+    display: inline; font-family: Pretendard, sans-serif; font-size: 8px; font-weight: 700; color: var(--muted);
+  }
+  body.compact .rec-wr {
+    display: inline; font-family: "Barlow Condensed", sans-serif;
+    font-size: 9.5px; font-weight: 700; color: var(--muted); white-space: nowrap;
+  }
+  body.compact .rec-actions { gap: 3px; }
+  body.compact .rec-ban { font-size: 9px; padding: 1px 5px; border-radius: 4px; }
+  body.compact .underdog { font-size: 9px; padding: 1px 5px; margin-bottom: 2px; }
+  body.compact .underdog-sub { display: none; }
+  /* 2·3순위도 스파/가젯 세팅(1스파/1가젯)은 반드시 보이고, 이유·플레이스타일만 접는다 */
+  body.compact #recList .rec-card:not(.top1) .rec-top { margin-bottom: 1px; }
+  body.compact #recList .rec-card:not(.top1) .rec-reasons,
+  body.compact #recList .rec-card:not(.top1) .playstyle-box { display: none; }
+  body.compact #recList .rec-card:not(.top1) .build-row { margin-bottom: 0; }
+  /* 1순위는 왜 이 카드가 나왔는지까지 보여 준다(이유 1줄 + 스파·가젯 1줄 + 플레이 2줄) */
+  body.compact #recList .rec-card.top1 .rec-reasons { gap: 2px; margin-bottom: 2px; }
+  body.compact #recList .rec-card.top1 .reason-pill { font-size: 9px; padding: 0 4px; }
+  body.compact .build-row { margin-bottom: 2px; gap: 2px; }
+  body.compact .build-pill { font-size: 9px; padding: 0 4px; border-radius: 4px; }
+  body.compact #recList .rec-card.top1 .playstyle-box {
+    padding: 1px 4px; font-size: 9.5px; line-height: 1.3; border-left-width: 2px;
+  }
+  body.compact #recList .rec-card.top1 .playstyle-box > div:last-child {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  body.compact .playstyle-box .ps-title { display: none; }
+  body.compact .trio-box,
+  body.compact .hint-bar { display: none; }
+
+  /* 브롤러 선택 모달 — 역할 칩은 절대 잘리지 않게 줄바꿈, 정렬 세그 1줄 */
+  body.compact .modal { max-height: 92vh; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  body.compact .modal-head { margin-bottom: 6px; }
+  body.compact .modal-head h2 { font-size: 13px; }
+  body.compact .modal-head .btn-reset { padding: 2px 7px; font-size: 10px; }
+  body.compact .search-input { padding: 4px 7px; font-size: 11px; margin-bottom: 4px; border-radius: 7px; }
+  body.compact .role-filters { gap: 3px; padding-bottom: 2px; margin-bottom: 4px; }
+  body.compact .role-chip { font-size: 10px; padding: 2px 6px; }
+  body.compact #sortSeg { margin-bottom: 4px; }
+  body.compact #sortSeg button { flex: 1 1 0; font-size: 10px; padding: 2px 0; }
+  body.compact .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  body.compact .b-item { padding: 3px 2px; border-radius: 6px; }
+  body.compact .b-item .pt { width: 24px !important; height: 24px !important; margin: 0 auto 2px; }
+  body.compact .b-item .b-name { font-size: 10px; }
+  body.compact .b-item .b-meta { font-size: 8.5px; }
+  body.compact .role-select { padding: 2px 5px; font-size: 10px; }
+
+  /* 폭 420px 이하(플로팅 자동 모드)에서 app.js 가 body.compact 를 붙이기 전
+     한순간의 레이아웃이 튀지 않게 하는 최소 규칙 — 밀도는 위 body.compact 규칙이 담당한다. */
   @media (max-width: 420px) {
-    .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
-    header { gap: 4px; margin-bottom: 6px; }
-    h1 { font-size: 14px; }
+    .wrap { padding: 4px; max-width: 100%; }
+    header { margin-bottom: 4px; gap: 4px; }
+    h1 { font-size: 13px; }
     .badge-season { display: none; }
-    .card { padding: 8px; border-radius: 10px; }
-    .pool-card { margin-bottom: 8px; }
-    .sec-head { margin-bottom: 6px; }
-    .sec-title { font-size: 13px; }
-    .mode-tabs { margin-bottom: 6px; padding-bottom: 2px; }
-    .mode-pill { padding: 4px 9px; font-size: 11.5px; }
-    .map-grid { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-    .map-grid::-webkit-scrollbar { display: none; }
-    .map-btn { flex: 0 0 auto; min-width: 84px; padding: 5px 7px; border-radius: 9px; }
-    .map-name { font-size: 11.5px; margin: 0; }
-    .map-en { display: none; }
-    .map-info-bar { margin-top: 6px; padding: 5px 7px; font-size: 10.5px; gap: 1px; }
-    .map-desc, .mi-src { display: none; }
-    h1 { font-size: 12.5px; }
-    .rec-role { display: none; }
-    .rec-name { font-size: 14px; }
-    .pool-head { flex-direction: column; align-items: stretch; gap: 6px; }
-    .pool-head .seg { align-self: stretch; }
-    #poolSeg { width: 100%; }
-    #poolSeg button { flex: 1 1 0; padding: 4px 4px; font-size: 11px; text-align: center; }
-    .controls-row .seg { flex: 1 1 100%; }
-    .controls-row .seg button { flex: 1 1 0; padding: 4px 6px; font-size: 11px; }
-    .slot-chip { padding: 3px 7px; font-size: 11.5px; }
-    .rec-card { padding: 8px; }
-    .rec-name { font-size: 14px; }
-    .playstyle-box .ps-title { display: none; }
-    .playstyle-box { padding: 6px 7px; font-size: 11px; }
-    .hint-bar { font-size: 10.5px; }
+    * { scrollbar-width: none; }
   }
 </style>
 </head>
@@ -706,6 +805,14 @@
     </div>
   </header>
 
+  <!-- 플로팅(팝업) 창 1줄 도구막대 — 넓은 화면에서는 숨긴다. 긴 제목·시즌 배지·설치 배너는 접었다. -->
+  <div class="fhead" id="floatHead">
+    <button class="fbtn grow" type="button" id="fPoolMode" title="전체 109종 ↔ 내 11렙 전환">전체 109</button>
+    <button class="fbtn" type="button" id="fTag" title="태그·QR로 내 11렙 풀 불러오기">태그</button>
+    <button class="fbtn" type="button" id="fReset">새 판</button>
+    <button class="fbtn" type="button" id="fExit" title="넓은 화면 보기로 돌아가기">일반뷰</button>
+  </div>
+
   <!-- 0. 내 풀: 태그로 11레벨 풀 받기 / 전체 만렙 -->
   <section class="card pool-card">
     <div class="pool-head">
@@ -719,6 +826,7 @@
     <div class="pool-actions">
       <button class="btn-reset" id="btnTagPanel">태그</button>
       <button class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
+      <button class="btn-reset pool-close" id="btnPoolClose">닫기</button>
     </div>
     <div class="pool-panel" id="poolPanel" style="display:none;">
       <div class="panel-grid">
@@ -729,6 +837,15 @@
           <input type="text" id="apiBaseInput" placeholder="https://indev.asuscomm.com/bsro-api" autocomplete="off" spellcheck="false">
         </label>
       </div>
+      <div class="qr-actions">
+        <label class="btn-reset qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">📷 QR 스샷 올리기
+          <input type="file" id="qrFile" accept="image/*" hidden>
+        </label>
+        <button class="btn-reset" type="button" id="btnQrPaste">📋 클립보드 스샷 붙여넣기</button>
+      </div>
+      <div class="pool-status" id="qrStatus"></div>
+      <p class="qr-faq"><b>FAQ: 스샷 올리면 친구창 털리나요?</b> → 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
+        처리되고 <code>token</code>이나 스샷 이미지는 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐이에요.</p>
       <div class="pool-actions" style="margin-top:8px;">
         <button class="btn-reset" id="btnLoadTag">태그 불러오기</button>
         <button class="btn-reset" id="btnAll11">전부 11렙</button>
@@ -736,6 +853,12 @@
       </div>
       <div class="pool-status" id="poolStatus"></div>
       <div class="pool-grid" id="poolGrid"></div>
+      <div class="free-box">
+        <div class="free-head">🎁 이달의 무료 만렙 <span id="freeCount">0/6</span>
+          <span class="free-sub">경쟁전이 매달 6종까지 만렙으로 빌려 줍니다 — 여기 지정하면 내 풀에 없어도 11렙 후보로 들어갑니다.</span>
+        </div>
+        <div class="pool-grid free-grid" id="freeGrid"></div>
+      </div>
     </div>
   </section>
 
@@ -743,9 +866,9 @@
   <div class="steps" id="stepNav" role="tablist" aria-label="밴픽 단계">
     <button type="button" class="step-arrow" id="stepPrev" aria-label="이전 단계">◀</button>
     <div class="step-tabs" id="stepTabs">
-      <button type="button" data-step="1" class="active">1 · 맵&밴</button>
-      <button type="button" data-step="2">2 · 아군/상대</button>
-      <button type="button" data-step="3">3 · 추천</button>
+      <button type="button" data-step="1" class="active" title="맵 & 6밴">1 · 맵</button>
+      <button type="button" data-step="2" title="아군 / 상대 픽">2 · 픽</button>
+      <button type="button" data-step="3" title="추천 결과">3 · 추천</button>
     </div>
     <button type="button" class="step-arrow" id="stepNext" aria-label="다음 단계">▶</button>
   </div>
@@ -775,7 +898,7 @@
       </section>
 
       <!-- Step 2. 아군 / 상대 픽 -->
-      <section class="card picks-card s2" data-step-panel="2">
+      <section class="card picks-card s2" data-step-panel="2" data-target="ally">
         <div class="sec-head">
           <div class="sec-title">⚔️ 아군 / 상대</div>
           <div class="sec-sub">초상화 원탭 · 슬롯 눌러 삭제</div>
@@ -800,16 +923,25 @@
           </div>
         </div>
 
-        <div class="draft-group">
+        <div class="seg pick-target" id="pickTargetSeg" role="tablist" aria-label="넣을 팀">
+          <button type="button" data-target="ally" class="active">🟦 아군 넣기</button>
+          <button type="button" data-target="enemy">🟥 상대 넣기</button>
+        </div>
+
+        <div class="draft-group" data-team="ally">
           <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span><span class="expect" id="allyExpect"></span><span id="allyCount">0/2</span></span></div>
           <div class="slots-row" id="allySlots"></div>
           <div class="major-box" id="allyMajor" data-major="ally"></div>
         </div>
 
-        <div class="draft-group" style="margin-bottom:0;">
+        <div class="draft-group" data-team="enemy" style="margin-bottom:0;">
           <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span><span class="expect" id="enemyExpect"></span><span id="enemyCount">0/3</span></span></div>
           <div class="slots-row" id="enemySlots"></div>
           <div class="major-box" id="enemyMajor" data-major="enemy"></div>
+        </div>
+
+        <div class="float-search">
+          <input type="text" id="floatSearch" placeholder="🔍 이름 검색 (전체 109종)" autocomplete="off" spellcheck="false">
         </div>
       </section>
     </div><!-- /col-left -->
@@ -841,6 +973,11 @@
       <button class="btn-reset" id="btnCloseModal">닫기</button>
     </div>
     <input type="text" class="search-input" id="searchInput" placeholder="이름 검색 (예: 미스터P, 에드거, Chuck, Nori...)">
+    <div class="seg" id="sortSeg" role="tablist" aria-label="정렬">
+      <button type="button" data-sort="reco" class="active">추천순</button>
+      <button type="button" data-sort="korean">가나다</button>
+      <button type="button" data-sort="role">역할군</button>
+    </div>
     <div class="major-box" id="modalMajor" data-major="pick"></div>
     <div class="role-filters" id="roleFilters"></div>
     <div class="brawler-grid" id="brawlerGrid"></div>
@@ -849,6 +986,7 @@
 
 <div id="loadStatus">데이터 불러오는 중…</div>
 
+<script src="vendor/jsQR.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 <script>window.addEventListener('error',e=>{var s=document.getElementById('loadStatus');if(s){s.textContent='오류: '+e.message;s.classList.add('err');s.style.display='block';}});</script>

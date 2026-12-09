@@ -28,6 +28,8 @@ window.__apiCalls = [];
 window.fetch = async (url) => {
   const u = String(url);
   if (u.endsWith('data/meta.json')) return { ok: true, status: 200, text: async () => metaText };
+  if (u.endsWith('data/curated-ko.json')) return { ok: true, status: 200,
+    json: async () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/curated-ko.json'), 'utf8')) };
   if (u.includes('/v1/players/')) {
     window.__apiCalls.push(u);
     if (u.includes('FAILTAG')) return { ok: false, status: 404, json: async () => ({ reason: 'notFound' }) };
@@ -332,6 +334,109 @@ hits = await searchFor('chuck');
 check('chuck → 척(영문 부분)', hits.includes('척'), hits.join(','));
 $('#searchInput').oninput({ target: { value: '' } });
 $('#btnCloseModal').onclick();
+
+// ── 정렬 세그(추천순 | 가나다 | 역할군) ──────────────────────────────────
+$('#btnReset').onclick();
+await tick();
+$$('#enemySlots [data-act="add-enemy"]')[0].onclick();
+await tick();
+check('정렬 세그 3개', $$('#sortSeg button').length === 3, String($$('#sortSeg button').length));
+check('정렬 기본 = 추천순', $$('#sortSeg button')[0].classList.contains('active') && $$('#sortSeg button')[0].dataset.sort === 'reco');
+const namesOf = () => $$('#brawlerGrid .b-name').map(e => e.textContent);
+const sortTo = async (k) => { const b = $$('#sortSeg button').find(x => x.dataset.sort === k); b.onclick(); await tick(); };
+const recoOrder = namesOf();
+await sortTo('korean');
+const koOrder = namesOf();
+const koSorted = koOrder.slice().sort((a, b) => a.localeCompare(b, 'ko'));
+check('가나다 정렬', JSON.stringify(koOrder) === JSON.stringify(koSorted), koOrder.slice(0, 6).join(','));
+await sortTo('role');
+const roleOfKo = {};
+meta.brawlers.forEach(b => { roleOfKo[b.ko] = meta.roles.indexOf(b.role); });
+const roleSeq = namesOf().map(n => roleOfKo[n]);
+check('역할군 정렬(역할 순서대로 묶임)', roleSeq.every((v, i) => i === 0 || roleSeq[i - 1] <= v),
+  namesOf().slice(0, 6).map((n, i) => n + '(' + roleSeq[i] + ')').join(','));
+check('역할군 정렬은 역할 필터와 무관하게 109종 유지', namesOf().length === 109, String(namesOf().length));
+await sortTo('reco');
+check('추천순 복귀 = 처음 순서', JSON.stringify(namesOf()) === JSON.stringify(recoOrder));
+
+// ── 검색 중 메이저 메타 그리드는 접는다(검색 결과를 위로) ────────────────
+check('검색 전 메이저 그리드 보임', $('#modalMajor').style.display !== 'none');
+$('#searchInput').oninput({ target: { value: '에드거' } });
+await tick();
+check('검색 중 메이저 그리드 숨김', $('#modalMajor').style.display === 'none', $('#modalMajor').style.display);
+check('검색 중 브롤러 목록은 1건', $$('#brawlerGrid .b-item').length === 1, String($$('#brawlerGrid .b-item').length));
+$('#searchInput').oninput({ target: { value: '' } });
+await tick();
+check('검색 비우면 메이저 그리드 복귀', $('#modalMajor').style.display !== 'none', $('#modalMajor').style.display);
+$('#btnCloseModal').onclick();
+
+// ── 친구 초대 링크 통째 붙여넣기 → tag= 만 추출 + 조회 ──────────────────
+const linkInput = $('#tagInput');
+linkInput.value = 'https://link.brawlstars.com/invite/friend/kr?tag=TESTQRTAG&token=faketoken123';
+linkInput.oninput({ target: linkInput });
+check('친구 링크 붙여넣기 → 입력창이 태그만 남김', linkInput.value === 'TESTQRTAG', linkInput.value);
+check('친구 링크 → localStorage 태그', window.localStorage.getItem('bsro_tag_v2') === 'TESTQRTAG');
+$('#btnLoadTag').onclick();
+await tick(); await tick();
+check('링크의 tag= 로 API 조회', window.__apiCalls.some(u => u.endsWith('/v1/players/%23TESTQRTAG')), window.__apiCalls.join(','));
+// token 은 어디에도 남기지 않는다
+check('token 은 저장/전송하지 않음', !/faketoken/.test(JSON.stringify(window.localStorage) + $('#poolStatus').textContent));
+
+// ── 이달의 무료 만렙(경쟁ퟄ 6종) — 내 풀 밖이어도 11렙 후보 ──────────────
+$('#btnNone11').onclick();
+await tick();
+$$('#poolGrid [data-pool-id]').find(b => b.dataset.poolId === 'Surge').onclick();
+await tick();
+check('11렙 풀 1종', /11렙 1종/.test($('#poolBadge').textContent), $('#poolBadge').textContent);
+check('무료 만렙 그리드 = 109종', $$('#freeGrid [data-free-id]').length === 109, String($$('#freeGrid [data-free-id]').length));
+$$('#freeGrid [data-free-id]').find(b => b.dataset.freeId === 'Chester').onclick();
+await tick();
+check('무료 만렙 1/6 표시', $('#freeCount').textContent === '1/6', $('#freeCount').textContent);
+check('무료 만렙 저장(localStorage)', /Chester/.test(window.localStorage.getItem('bsro_free_v3') || ''), String(window.localStorage.getItem('bsro_free_v3')));
+check('무료 만렙은 풀 밖이어도 추천 후보', $$('#recList .rec-name').some(n => n.textContent.includes('체스터')),
+  $$('#recList .rec-name').map(n => n.textContent).join(','));
+check('무료 만렙 배지(🎁 무료)', !!$('#recList .lv.free') && /무료/.test($('#recList .lv.free').textContent),
+  ($('#recList .lv.free') || {}).textContent || '배지 없음');
+check('풀 뱃지는 11렙 1종 + 무료 1종 = 2종', /11렙 2종/.test($('#poolBadge').textContent), $('#poolBadge').textContent);
+for (const id of ['Griff', 'Lily', 'Bo', 'Emz', 'Darryl', 'Frank']) {
+  const c = $$('#freeGrid [data-free-id]').find(b => b.dataset.freeId === id);
+  if (c && !c.classList.contains('on')) { c.onclick(); await tick(); }
+}
+check('무료 만렙 6종 상한', $('#freeCount').textContent === '6/6', $('#freeCount').textContent);
+const spare = $$('#freeGrid [data-free-id]').find(b => !b.classList.contains('on'));
+spare.onclick();
+await tick();
+check('7번째는 막고 알림', $('#freeCount').textContent === '6/6' && /6종까지/.test($('#loadStatus').textContent),
+  $('#loadStatus').textContent);
+// 무료 만렙을 빼면 다시 후보에서 빠진다
+$$('#freeGrid [data-free-id]').find(b => b.dataset.freeId === 'Chester').onclick();
+await tick();
+check('무료 만렙 해제 → 5/6', $('#freeCount').textContent === '5/6', $('#freeCount').textContent);
+
+// ── 태그 파싱 단위 검사(QR·링크·#태그) ────────────────────────────────
+const D = window.BsroDebug;
+check('BsroDebug 노출', !!D && typeof D.normTag === 'function');
+check('normTag: 친구 초대 링크 → tag만', D.normTag('https://link.brawlstars.com/invite/friend/kr?tag=abc123xy&token=zzz') === 'ABC123XY',
+  D.normTag('https://link.brawlstars.com/invite/friend/kr?tag=abc123xy&token=zzz'));
+check('normTag: #붙은 태그', D.normTag('#ABC123') === 'ABC123', D.normTag('#ABC123'));
+check('normTag: 소문자·O→0', D.normTag(' abcp0y ' ) === 'ABCP0Y', D.normTag(' abcp0y '));
+check('tagFromText: QR 문자열에서 태그 추출', D.tagFromText('https://link.brawlstars.com/invite/friend/kr?tag=TESTQRTAG&token=x') === 'TESTQRTAG',
+  D.tagFromText('https://link.brawlstars.com/invite/friend/kr?tag=TESTQRTAG&token=x'));
+check('tagFromText: QR 이 아닌 문자열은 버림', D.tagFromText('그냥 아무 글자') === '', D.tagFromText('그냥 아무 글자'));
+
+// ── 스파/가젯 세팅에 1·2번 자리 표기 ────────────────────────────────
+// 빌드는 원진님이 고른 스파 하나·가젯 하나다. 게임 안에서는 두 개씩 보여 주므로
+// 어느 것이 '1스파 / 1가젯'인지 번호를 붙여 한눈에 세팅하게 한다.
+const pills = $$('#recList .rec-card').map(c => [...c.querySelectorAll('.build-pill')].map(p => p.textContent.trim()));
+check('추천 카드마다 스파/가젯 두 칸', pills.length === 3 && pills.every(p => p.length >= 2), JSON.stringify(pills));
+check('스파/가젯에 1·2번 자리 표기', pills.every(p => /^[12]스파 /.test(p[0]) && /^[12]가젯 /.test(p[1])), JSON.stringify(pills[0]));
+check('빌드 이름과 번호가 맞물림(척 1스파 정차·1가젯 경로 변경)',
+  D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] }).star === 1 &&
+  D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] }).gadget === 1, JSON.stringify(D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] })));
+check('두 번째 스파/가젯이면 2로 표기',
+  D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] }).star === 2 &&
+  D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] }).gadget === 2,
+  JSON.stringify(D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] })));
 
 // ── 데이터에 개인정보 없음 ──────────────────────────────────────────────
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']

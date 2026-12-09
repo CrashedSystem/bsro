@@ -132,6 +132,12 @@ ok(/body\.compact\[data-step="1"\] \.s1/.test(html), 'index.html 에 단계별 �
 ok(/function goStep/.test(app) && /majorMeta\(/.test(app), 'app.js 에 스텝/메이저 그리드 로직 없음');
 ok(/어거지 추천/.test(app) && /underdog/.test(app), 'app.js 에 어거지 추천 배지 없음');
 ok(/지형:/.test(app), 'app.js 에 맵 지형 이유 표시 없음');
+// 추가 개편: 추천 카드 밴됨 버튼 · 스네이크 드래프트 · 한글 자모 검색
+ok(/data-rec-ban/.test(app) && /function banFromRec/.test(app), 'app.js 추천 카드에 밴됨 버튼/재계산 없음');
+ok(/id="slotSeg"/.test(html) && /function renderDraftSlot/.test(app) && /const DRAFT = \{/.test(app),
+  '실제 스네이크 드래프트(1-2-2-1) 연동 없음');
+ok(/function decompose/.test(app) && /JONG_PART/.test(app) && /function searchHit/.test(app),
+  '한글 자모·겹받침·초성 검색 없음');
 
 // 개인 계정 비노출 — 코드/데이터/문서에 플레이어 태그가 박혀 있으면 안 된다.
 // 이 사이트는 "방문자가 자기 태그를 넣는" 구조라 어떤 태그도 기본값으로 들어가지 않는다.

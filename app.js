@@ -47,7 +47,9 @@
     search: '',
     // null = 화면 폭을 따름(≤420px 이면 자동 초컴팩트), true/false = 사용자가 직접 켜고 끔
     compact: lsCompact(),
-    step: 1
+    step: 1,
+    // 내 픽 번호(1~6). 실제 경쟁전 스네이크 드래프트 순서에서 내 슬롯. null = 수동
+    slot: null
   };
 
   function lsCompact() {
@@ -133,6 +135,7 @@
     renderModes();
     renderMaps();
     renderControls();
+    renderDraftSlot();
     renderSlots();
     renderRecommendations();
     renderSteps();
@@ -266,11 +269,53 @@
     document.querySelectorAll('#phaseSeg button').forEach(b => {
       b.classList.toggle('active', b.dataset.phase === state.phase);
       b.onclick = () => {
+        // 선픽/일반/막픽을 직접 고르면 픽 번호 연동은 해제(수동 모드)
+        state.slot = null;
         state.phase = b.dataset.phase;
         localStorage.setItem(LS.phase, state.phase);
         renderAll();
       };
     });
+  }
+
+  // ── 실제 경쟁전 스네이크 드래프트(1-2-2-1) ───────────────────────────────
+  // 전체 6픽: A1 B1 B2 A2 A3 B3. 내 번호를 고르면 그 전까지 아군·상대가 몇 명 뽑혔는지와
+  // 내 픽의 순서(선픽/일반/막픽)가 정해진다. 마지막 1(6번)은 후공팀 3번째.
+  const DRAFT = {
+    1: { team: '선공팀', nth: 1, allies: 0, enemies: 0, phase: 'early' },
+    2: { team: '후공팀', nth: 1, allies: 0, enemies: 1, phase: 'early' },
+    3: { team: '후공팀', nth: 2, allies: 1, enemies: 1, phase: 'mid' },
+    4: { team: '선공팀', nth: 2, allies: 1, enemies: 2, phase: 'mid' },
+    5: { team: '선공팀', nth: 3, allies: 2, enemies: 2, phase: 'late' },
+    6: { team: '후공팀', nth: 3, allies: 2, enemies: 3, phase: 'late' }
+  };
+
+  function renderDraftSlot() {
+    const seg = $('slotSeg');
+    if (!seg) return;
+    seg.querySelectorAll('button').forEach(b => {
+      const n = +b.dataset.slot;
+      b.classList.toggle('active', state.slot === n);
+      b.onclick = () => {
+        state.slot = (state.slot === n) ? null : n;
+        if (state.slot) {
+          state.phase = DRAFT[n].phase;
+          localStorage.setItem(LS.phase, state.phase);
+        }
+        renderAll();
+      };
+    });
+    const hint = $('slotHint');
+    if (!hint) return;
+    if (!state.slot) {
+      hint.innerHTML = '내 픽 번호를 고르면 그 시점의 아군·상대 인원과 선픽/중반/막픽 가중치가 자동으로 맞춰집니다.';
+      return;
+    }
+    const d = DRAFT[state.slot];
+    const off = state.allies.length !== d.allies || state.enemies.length !== d.enemies;
+    hint.innerHTML = `<b>${state.slot}번 픽</b> — ${d.team} ${d.nth}번째 · 아군 ${d.allies}·상대 ${d.enemies} 보고 뽑기 · ` +
+      `${PHASE_LABEL[d.phase]}` +
+      (off ? ` <span class="warn">(지금 입력: 아군 ${state.allies.length}·상대 ${state.enemies.length})</span>` : '');
   }
 
   function renderSlots() {
@@ -288,7 +333,7 @@
     if (state.bans.length >= 6) {
       box.innerHTML = '';
     } else {
-      const cands = E.banCandidates(model, state.mapId, 8).filter(r => !used.has(r.id)).slice(0, 3);
+      const cands = E.banCandidates(model, state.mapId, 24).filter(r => !used.has(r.id)).slice(0, 3);
       box.innerHTML = (cands.length ? `
         <div class="ban-head">${state.bans.length === 0 ? '드래프트 전 — 자르면 이득인 밴 TOP 3' : '남은 밴 추천'}
           <span>승률×픽률 실측</span></div>` : '') +
@@ -302,8 +347,7 @@
     }
 
     const allyEl = $('allySlots');
-    $('allyCount').textContent = `${state.allies.length}/2`;
-    let allyHtml = state.allies.map((id, i) =>
+    $('allyCount').textContent = `${state.allies.length}/2`;    let allyHtml = state.allies.map((id, i) =>
       `<button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
     if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally">+ 아군</button>`;
@@ -326,6 +370,12 @@
     document.querySelectorAll('[data-qban]').forEach(b => b.onclick = () => {
       if (state.bans.length < 6 && state.bans.indexOf(b.dataset.qban) === -1) { state.bans.push(b.dataset.qban); renderAll(); }
     });
+
+    // 스네이크 드래프트: 고른 내 번호에 기대되는 아군·상대 인원을 슬롯 라벨에 보여 준다.
+    const d = state.slot ? DRAFT[state.slot] : null;
+    const ax = $('allyExpect'), ex = $('enemyExpect');
+    if (ax) ax.textContent = d ? `기대 ${d.allies}` : '';
+    if (ex) ex.textContent = d ? `기대 ${d.enemies}` : '';
 
     // 메이저 메타 원탭 그리드 — 검색 없이 초상화 한 번으로 밴/픽 슬롯에 꿍는다.
     renderMajor('ban', 'banMajor', 6);
@@ -384,6 +434,7 @@
     if (state.allies.length) ctx.push(`아군 ${state.allies.length}명 시너지`);
     ctx.push(mine ? `내 11렙 ${state.pool.length}종` : '전체 109종');
     ctx.push(PHASE_LABEL[state.phase] || PHASE_LABEL.early);
+    if (state.slot) ctx.push(`내 ${state.slot}번 픽`);
     $('recContext').textContent = ctx.join(' · ');
 
     // 실측 팩트 한 줄
@@ -437,7 +488,10 @@
               <div class="rec-name">${esc(b.ko)}${lvTag}</div>
               <span class="rec-role">${esc(b.role)} · ${esc(b.tier)}</span>
             </div>
-            <div class="rec-score">추천도 ${item.fitPct}%</div>
+            <div class="rec-actions">
+              <div class="rec-score">추천도 ${item.fitPct}%</div>
+              <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">🚫 밴됨</button>
+            </div>
           </div>
           ${underdog}
           <div class="rec-reasons">
@@ -456,11 +510,31 @@
         </div>`;
     }).join('');
 
+    // 추천 카드의 '밴됨' — 이 브롤러가 실제로 밴된 상태면 한 번 눌러 밴 슬롯에 넣고 바로 재계산.
+    $('recList').querySelectorAll('[data-rec-ban]').forEach(btn => {
+      btn.onclick = () => banFromRec(btn.dataset.recBan);
+    });
+
     const trioNames = cur.trio.map(id => ko(id)).join(' · ');
     $('trioBox').innerHTML = `
       <strong>🏆 ${esc(cur.ko)} 실측 승률 상위 3인 조합:</strong> ${esc(trioNames)}
       <div style="color:var(--muted);margin-top:2px;">역할이 겹치지 않게 묶은 실측 조합입니다. 밴이 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
     `;
+  }
+
+  // 추천 카드 → 밴으로 바로 넣고 재계산. 6칸이 가득 차면 넣지 않고 알린다.
+  function banFromRec(id) {
+    if (!model || !model.byId[id]) return;
+    if (state.bans.indexOf(id) !== -1) return;
+    if (state.bans.length >= 6) {
+      setStatus('밴 슬롯이 가득 찼습니다 (6/6) — 밴 하나를 지우고 다시 눌러 주세요.', true);
+      setTimeout(() => setStatus(''), 2800);
+      return;
+    }
+    state.bans.push(id);
+    setStatus(`🚫 ${ko(id)} 밴 — 추천을 다시 계산했습니다.`);
+    setTimeout(() => { if ($('loadStatus').textContent.startsWith('🚫')) setStatus(''); }, 1800);
+    renderAll();
   }
 
   // ── 모달 ────────────────────────────────────────────────────────────────
@@ -495,7 +569,7 @@
 
     const list = model.brawlers.filter(b => {
       if (state.roleFilter !== '전체' && b.role !== state.roleFilter) return false;
-      if (state.search && !b.ko.toLowerCase().includes(q) && !b.name.toLowerCase().includes(q) && !b.id.toLowerCase().includes(q)) return false;
+      if (state.search && !searchHit(b.id, state.search)) return false;
       return true;
     }).sort((a, b) => {
       const as = E.mapWrOf(model, a.id, cur.id), bs = E.mapWrOf(model, b.id, cur.id);
@@ -558,6 +632,62 @@
     });
   }
 
+  // ── 한글 검색: 자모 분해 · 초성 · 부분 일치 ──────────────────────────────
+  // '콜트' 를 '콡'(ㅋㅗㄹㅌ)으로 처도, '쉘리'를 '쉐'(ㅅㅞ)로 처도, '스프'·'드거'·'ㅅㄹ'·'ㅇㄷㄱ'로도 찾는다.
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ',
+    'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  // 겹받침은 두 자모로 풀어 준다 — '콡'(ㅋㅗㄾ)이 '콜트'(ㅋㅗㄹㅌㅡ)와 매칭되게.
+  const JONG_PART = {
+    'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ',
+    'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ'
+  };
+
+  // 음절 → 초성·중성·종성 자모. 한글이 아닌 글자는 영소문자·숫자·낱자 자모만 남긴다.
+  function decompose(s) {
+    let out = '';
+    for (const ch of String(s || '').toLowerCase()) {
+      const c = ch.charCodeAt(0);
+      if (c >= 0xAC00 && c <= 0xD7A3) {
+        const i = c - 0xAC00;
+        const jong = JONG[i % 28];
+        out += CHO[Math.floor(i / 588)] + JUNG[Math.floor((i % 588) / 28)] + (JONG_PART[jong] || jong);
+      } else if (/[a-z0-9ㄱ-ㅎㅏ-ㅣ]/.test(ch)) {
+        out += ch;
+      }
+    }
+    return out;
+  }
+  // 음절들의 첫소리만 이어 붙인 열 — 순수 초성 검색용
+  function initials(s) {
+    let out = '';
+    for (const ch of String(s || '').toLowerCase()) {
+      const c = ch.charCodeAt(0);
+      if (c >= 0xAC00 && c <= 0xD7A3) out += CHO[Math.floor((c - 0xAC00) / 588)];
+    }
+    return out;
+  }
+  const SEARCH_INDEX = {};
+  const CHO_ONLY = /^[ㄱ-ㅎ]+$/;
+  function buildSearchIndex() {
+    model.brawlers.forEach(b => {
+      const text = [b.ko, b.name, b.id, b.slug].filter(Boolean).join(' ');
+      SEARCH_INDEX[b.id] = { jamo: decompose(text), cho: initials(b.ko + ' ' + b.name) };
+    });
+  }
+  function searchHit(bid, raw) {
+    const q = String(raw || '').trim();
+    if (!q) return true;
+    const qj = decompose(q);
+    if (!qj) return true;
+    const e = SEARCH_INDEX[bid];
+    if (!e) return false;
+    if (e.jamo.indexOf(qj) !== -1) return true;          // 자모 열 부분 일치(콡→콜트, 쉐→쉘리, 스프, 드거)
+    if (CHO_ONLY.test(q) && e.cho.indexOf(q) !== -1) return true;  // 순수 초성(ㅅㄹ, ㅇㄷㄱ)
+    return false;
+  }
+
   // ── 태그 → 11렙 풀 ──────────────────────────────────────────────────────
   const NAME_INDEX = {};       // 정규화 이름/공식ID → 브롤러 id (meta 로딩 후 채움)
   function buildNameIndex() {
@@ -569,6 +699,7 @@
     NAME_INDEX.mrp = 'Mr. P';
     NAME_INDEX['8bit'] = '8-Bit';
     NAME_INDEX.larrylawrie = 'Larry & Lawrie';
+    buildSearchIndex();
   }
 
   function normTag(raw) {

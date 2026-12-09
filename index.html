@@ -385,6 +385,13 @@
     font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700;
     color: var(--good); white-space: nowrap; flex: 0 0 auto;
   }
+  .rec-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .rec-ban {
+    flex: 0 0 auto; cursor: pointer; white-space: nowrap;
+    font-size: 10.5px; font-weight: 800; padding: 3px 7px; border-radius: 7px;
+    border: 1px solid var(--ban); background: var(--ban-dim); color: var(--ban);
+  }
+  .rec-ban:active { transform: scale(0.95); }
   .rec-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
   .reason-pill { font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: var(--good-dim); color: var(--good); font-weight: 600; }
   .reason-pill.warn { background: var(--ban-dim); color: var(--ban); }
@@ -401,6 +408,17 @@
   }
   .fact-line b { color: var(--gold); }
   .fact-line .fact-sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+
+  /* ── 내 픽 번호(스네이크 드래프트) ───────────────────────────────────── */
+  .draft-slot { margin-bottom: 8px; }
+  .slot-head { font-size: 12px; font-weight: 700; color: var(--text); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+  .slot-head span { font-weight: 400; font-size: 10.5px; color: var(--muted); }
+  .slot-seg { display: flex; width: 100%; margin-top: 5px; }
+  .slot-seg button { flex: 1 1 0; padding: 5px 0; font-size: 12px; }
+  .slot-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+  .slot-hint b { color: var(--gold); }
+  .slot-hint .warn { color: var(--ban); }
+  .draft-label .expect { font-size: 10px; color: var(--muted); font-weight: 600; margin-right: 5px; }
 
   /* ── 메이저 메타 원탭 그리드 ─────────────────────────────────────────── */
   .major-box { margin-top: 8px; }
@@ -577,6 +595,8 @@
   /* 260px 폭에서 이름이 잘리지 않게 역할 칩은 숨긴다(역할·티어는 넓은 화면에서) */
   body.compact .rec-role { display: none; }
   body.compact .rec-score { font-size: 13px; }
+  body.compact .rec-actions { gap: 4px; }
+  body.compact .rec-ban { font-size: 9.5px; padding: 2px 5px; border-radius: 6px; }
   body.compact .rec-name-wrap { gap: 5px; }
   body.compact .rec-name-wrap .pt { width: 28px !important; height: 28px !important; margin-right: 2px; }
   body.compact .rec-rank { width: 19px; height: 19px; font-size: 12px; border-radius: 5px; }
@@ -759,6 +779,18 @@
           <div class="sec-title">⚔️ 아군 / 상대</div>
           <div class="sec-sub">초상화 원탭 · 슬롯 눌러 삭제</div>
         </div>
+        <div class="draft-slot">
+          <div class="slot-head">🎯 내 픽 번호 <span>실제 스네이크 1-2-2-1</span></div>
+          <div class="seg slot-seg" id="slotSeg">
+            <button data-slot="1">1</button>
+            <button data-slot="2">2</button>
+            <button data-slot="3">3</button>
+            <button data-slot="4">4</button>
+            <button data-slot="5">5</button>
+            <button data-slot="6">6</button>
+          </div>
+          <div class="slot-hint" id="slotHint"></div>
+        </div>
         <div class="controls-row">
           <div class="seg" id="phaseSeg">
             <button data-phase="early" class="active">선픽 1~2</button>
@@ -768,13 +800,13 @@
         </div>
 
         <div class="draft-group">
-          <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span id="allyCount">0/2</span></div>
+          <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span><span class="expect" id="allyExpect"></span><span id="allyCount">0/2</span></span></div>
           <div class="slots-row" id="allySlots"></div>
           <div class="major-box" id="allyMajor" data-major="ally"></div>
         </div>
 
         <div class="draft-group" style="margin-bottom:0;">
-          <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span id="enemyCount">0/3</span></div>
+          <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span><span class="expect" id="enemyExpect"></span><span id="enemyCount">0/3</span></span></div>
           <div class="slots-row" id="enemySlots"></div>
           <div class="major-box" id="enemyMajor" data-major="enemy"></div>
         </div>

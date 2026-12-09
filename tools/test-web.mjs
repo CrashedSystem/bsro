@@ -237,6 +237,102 @@ check('스텝 카드 3개 존재', $$('[data-step-panel]').length === 4, String(
 $('#btnCompact').onclick();
 check('플로팅 끄면 넓은 화면 전체 뷰', !body.classList.contains('compact') && window.localStorage.getItem('bsro_compact_v2') === '0');
 
+// ── 메이저 밴 즉각 대응: 밴된 픽은 빼고 다음 순위로 3줄 유지 ──────────────
+$('#btnReset').onclick();
+await tick();
+const bannedSeq = [];
+for (let i = 0; i < 5; i++) {
+  const btn = $('#banBox .ban-row [data-qban]');
+  if (!btn) break;
+  bannedSeq.push(btn.dataset.qban);
+  btn.onclick();
+  await tick();
+  const rows = $$('#banBox .ban-row');
+  check(`밴 ${i + 1}개 → 추천 밴 3줄 유지`, rows.length === 3, String(rows.length));
+  check(`밴 ${i + 1}개 → 밴한 픽은 추천 밴에서 제외`,
+    rows.every(r => !bannedSeq.includes(r.querySelector('[data-qban]').dataset.qban)),
+    rows.map(r => r.querySelector('.bn').textContent).join(','));
+}
+check('밴 5개 뒤에도 서로 다른 3픽을 계속 보여 줌', new Set(bannedSeq).size === 5 && $$('#banBox .ban-row').length === 3);
+
+// ── 실제 스네이크 드래프트(1-2-2-1) 연동 ───────────────────────────────
+$('#btnReset').onclick();
+await tick();
+check('내 픽 번호 6칸', $$('#slotSeg button').length === 6, String($$('#slotSeg button').length));
+$$('#slotSeg button')[3].onclick();   // 4번 픽 = 선공팀 2번째
+await tick();
+check('4번 픽 → 일반(중반) 가중치 자동', $$('#phaseSeg button')[1].classList.contains('active'), $('#slotHint').textContent);
+check('4번 픽 힌트(선공팀 2번째·아군 1·상대 2)',
+  /4번 픽/.test($('#slotHint').textContent) && /선공팀 2번째/.test($('#slotHint').textContent) && /아군 1·상대 2/.test($('#slotHint').textContent),
+  $('#slotHint').textContent);
+check('슬롯 라벨에 기대 인원', $('#allyExpect').textContent === '기대 1' && $('#enemyExpect').textContent === '기대 2',
+  $('#allyExpect').textContent + ' / ' + $('#enemyExpect').textContent);
+check('추천 문맥에 픽 번호·가중치', /내 4번 픽/.test($('#recContext').textContent) && /일반 3~4픽 기준/.test($('#recContext').textContent),
+  $('#recContext').textContent);
+$$('#slotSeg button')[5].onclick();   // 6번 픽 = 후공팀 3번째
+await tick();
+check('6번 픽 → 막픽 가중치 자동', $$('#phaseSeg button')[2].classList.contains('active'), $('#slotHint').textContent);
+check('6번 픽 힌트(후공팀 3번째·아군 2·상대 3)',
+  /후공팀 3번째/.test($('#slotHint').textContent) && /아군 2·상대 3/.test($('#slotHint').textContent), $('#slotHint').textContent);
+$$('#phaseSeg button')[0].onclick();   // 수동 선픽
+await tick();
+check('수동 선픽 클릭도 호환 — 연동만 해제',
+  !$$('#slotSeg button').some(b => b.classList.contains('active')) &&
+  /내 픽 번호를 고르면/.test($('#slotHint').textContent) &&
+  $$('#phaseSeg button')[0].classList.contains('active'));
+
+// ── 추천 카드에서 바로 밴(Exception) ──────────────────────────────────────
+$('#btnReset').onclick();
+await tick();
+check('추천 카드마다 밴됨 버튼 3개', $$('#recList [data-rec-ban]').length === 3, String($$('#recList [data-rec-ban]').length));
+const topName = $('#recList .rec-card .rec-name').textContent.replace('11렙', '').trim();
+const topId = $('#recList .rec-card [data-rec-ban]').dataset.recBan;
+$('#recList .rec-card [data-rec-ban]').onclick();
+await tick();
+check('밴됨 → 밴 1/6', $('#banCount').textContent === '1/6', $('#banCount').textContent);
+check('밴됨 → 추천에서 즉시 제외', !$$('#recList .rec-name').map(n => n.textContent.replace('11렙', '').trim()).includes(topName),
+  $$('#recList .rec-name').map(n => n.textContent).join(','));
+check('밴됨 → 다음 순위가 올라와 3장 유지', $$('#recList .rec-card').length === 3);
+check('밴됨 → 밴 슬롯에도 반영', $$('#banSlots [data-act="rm-ban"]').some(b => b.dataset.i === '0') && $('#banSlots').textContent.includes(topName));
+check('밴됨 → 그 픽은 다시 추천/밴 추천에 없음', !$$('#banSlots [data-act="rm-ban"]').map(b => b.dataset.i).includes('-1'));
+// 6칸이 가득 차면 추가하지 않고 알린다
+for (let i = 0; i < 5; i++) { const b = $('#recList [data-rec-ban]'); if (!b) break; b.onclick(); await tick(); }
+check('추천 밴으로 6/6까지 참', $('#banCount').textContent === '6/6', $('#banCount').textContent);
+const fullNames = $$('#recList .rec-name').map(n => n.textContent).join(',');
+const fullBtn = $('#recList [data-rec-ban]');
+if (fullBtn) fullBtn.onclick();
+await tick();
+check('빈 칸 없으면 밴 추가 없이 알림', $('#banCount').textContent === '6/6' && /가득/.test($('#loadStatus').textContent),
+  $('#loadStatus').textContent);
+check('빈 칸 없어도 추천은 그대로', $$('#recList .rec-name').map(n => n.textContent).join(',') === fullNames);
+$('#btnReset').onclick();
+await tick();
+
+// ── 한글 자모·초성·부분 검색 ───────────────────────────────────────────
+$$('#enemySlots [data-act="add-enemy"]')[0].onclick();
+await tick();
+async function searchFor(q) {
+  $('#searchInput').oninput({ target: { value: q } });
+  await tick();
+  return $$('#brawlerGrid .b-name').map(e => e.textContent);
+}
+let hits = await searchFor('콡');
+check('콡(ㅋㅗㄹㅌ) → 콜트', hits.includes('콜트'), hits.join(','));
+hits = await searchFor('쉐');
+check('쉐(ㅅㅞ) → 쉘리', hits.includes('쉘리'), hits.join(','));
+hits = await searchFor('스프');
+check('스프 → 스프라우트(부분)', hits.includes('스프라우트'), hits.slice(0, 6).join(','));
+hits = await searchFor('드거');
+check('드거 → 에드거(부분 음절)', hits.includes('에드거'), hits.join(','));
+hits = await searchFor('ㅅㄹ');
+check('ㅅㄹ → 쉘리(초성)', hits.includes('쉘리'), hits.join(','));
+hits = await searchFor('ㅇㄷㄱ');
+check('ㅇㄷㄱ → 에드거(초성)', hits.includes('에드거'), hits.join(','));
+hits = await searchFor('chuck');
+check('chuck → 척(영문 부분)', hits.includes('척'), hits.join(','));
+$('#searchInput').oninput({ target: { value: '' } });
+$('#btnCloseModal').onclick();
+
 // ── 데이터에 개인정보 없음 ──────────────────────────────────────────────
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']
   .map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');

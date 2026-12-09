@@ -4,12 +4,14 @@
  * 둘 다 서브패스라 **모든 경로는 상대 경로**만 쓴다. 슬래시로 시작하는 절대 경로를 쓰면 파이에서 루트를 본다.
  *
  * 캐시 전략
- *   - 앱 셸(index·engine·app·manifest·아이콘): 프리캐시 + cache-first (오프라인에서도 뜬다)
- *   - data/meta.json: network-first, 실패하면 캐시 (밴픽 데이터는 최신이 우선, 끊기면 마지막 값)
- *   - 초상화 등 나머지 동일 출처 GET: cache-first + 런타임 캐시
+ *   - HTML(이동)·JS·CSS·data/meta.json: network-first, 실패하면 캐시 (업데이트가 바로 닿는다)
+ *   - 아이콘·초상화 등 이미지: cache-first + 런타임 캐시 (한 번 받으면 다시 안 받는다)
  *   - 다른 출처(초상화 CDN 폴백 등): 손대지 않는다
+ *
+ * JS/CSS 를 cache-first 로 두면 sw.js 자체가 안 바뀌는 한 영원히 옛 파일이 나간다.
+ * 작은 파일이라 network-first 로 두고, 끊겼을 때만 캐시로 떨어진다.
  */
-const VERSION = 'bsro-v1';
+const VERSION = 'bsro-v2';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -76,6 +78,20 @@ async function navigationFirst(request) {
   }
 }
 
+// JS/CSS: 네트워크 우선(작은 파일이라 비용이 없고, 배포가 바로 반영된다), 실패 시 캐시
+async function codeFirst(request) {
+  const cache = await caches.open(RUNTIME);
+  try {
+    const fresh = await fetch(request);
+    if (fresh && fresh.ok) cache.put(request, fresh.clone());
+    return fresh;
+  } catch (err) {
+    const hit = await cache.match(request) || await caches.match(request, { ignoreSearch: true });
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 async function cacheFirst(request) {
   const hit = await caches.match(request);
   if (hit) return hit;
@@ -97,5 +113,6 @@ self.addEventListener('fetch', (event) => {
 
   if (isMeta(url)) { event.respondWith(networkFirst(request)); return; }
   if (request.mode === 'navigate') { event.respondWith(navigationFirst(request)); return; }
+  if (/\.(js|css|webmanifest)$/.test(url.pathname)) { event.respondWith(codeFirst(request)); return; }
   event.respondWith(cacheFirst(request));
 });

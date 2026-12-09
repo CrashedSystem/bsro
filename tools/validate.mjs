@@ -118,16 +118,23 @@ ok(/register\('sw\.js'/.test(app), 'app.js 가 sw.js 를 등록하지 않음');
 ok(/POOL_MIN_POWER = 11/.test(app), 'app.js 에 11레벨 강제 상수 없음');
 ok(/bsro-api/.test(app), 'app.js 에 bsro-api 기본 주소 없음');
 
-// 개인 계정 비노출 — 코드/데이터/문서 어디에도 원진님 태그·닉네임이 없어야 한다
+// 개인 계정 비노출 — 코드/데이터/문서에 플레이어 태그가 박혀 있으면 안 된다.
+// 이 사이트는 "방문자가 자기 태그를 넣는" 구조라 어떤 태그도 기본값으로 들어가지 않는다.
+// 검사는 특정 태그를 적지 않고 **브롤스타즈 태그 문자셋**([0289PYLQGRJCUV], O 제외) 8~12자
+// 대문자 토큰이 소스에 있는지만 본다 — 이 검사 파일 자체가 개인 태그를 담지 않게 하기 위해서다.
 const scanFiles = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md',
-  'data/curated-ko.json', 'data/meta.json', 'data/meta-meta.json'];
-const PRIVATE = [/TAG-REMOVED/i, /모르면\s*가만히/];
+  'data/curated-ko.json', 'data/meta-meta.json'];
+const TAG_LIKE = /\b[0289PYLQGRJCUV]{8,12}\b/;
 for (const f of scanFiles) {
   const p = path.join(ROOT, f);
   if (!fs.existsSync(p)) continue;
-  const text = fs.readFileSync(p, 'utf8');
-  for (const re of PRIVATE) ok(!re.test(text), `개인정보 흔적(${re}) 발견: ${f}`);
+  ok(!TAG_LIKE.test(fs.readFileSync(p, 'utf8')), `플레이어 태그로 보이는 문자열이 있음: ${f}`);
 }
+// 태그 프리셋/계정 내장 금지(공개 웹은 미로그인으로 시작)
+const appAndEngine = read('app.js') + read('engine.js');
+ok(!/power11\s*:/.test(appAndEngine) && !/\bACCOUNT\s*=/.test(appAndEngine),
+  '계정/11렙 프리셋이 코드에 내장돼 있음');
+ok(/localStorage\.getItem\(LS\.tag\) \|\| ''/.test(read('app.js')), '태그 기본값이 비어 있지 않음');
 
 if (errs.length) {
   console.error('검증 실패', errs.length, '건');

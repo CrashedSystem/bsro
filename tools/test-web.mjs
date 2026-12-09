@@ -67,7 +67,7 @@ console.log('  recs:', $$('#recList .rec-name').map(e => e.textContent).join(', 
 check('기본은 전체 109종(미로그인)', $$('#poolSeg button')[0].classList.contains('active') &&
   /전체 109종/.test($('#poolBadge').textContent) && /전체 만렙/.test($('#poolLine').textContent),
   $('#poolBadge').textContent);
-check('개인 태그 흔적 없음(localStorage 기본값)', !JSON.stringify(window.localStorage).includes('TAG-REMOVED'));
+check('개인 태그 흔적 없음(localStorage 기본값)', !/\b[0289PYLQGRJCUV]{8,12}\b/.test(JSON.stringify(window.localStorage)));
 check('api 기본 주소 = GitHub Pages → 공개 파이 주소',
   /indev\.asuscomm\.com\/bsro-api/.test($('#poolStatus').textContent), $('#poolStatus').textContent.slice(0, 80));
 
@@ -171,7 +171,7 @@ check('초기화 → 밴/상대 0', $('#banCount').textContent === '0/6' && $('#
 // ── 데이터에 개인정보 없음 ──────────────────────────────────────────────
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']
   .map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
-check('소스에 개인 태그/닉네임 없음', !/TAG-REMOVED/i.test(sources) && !sources.includes('NICK-REMOVED'));
+check('소스에 플레이어 태그로 보이는 문자열 없음', !/\b[0289PYLQGRJCUV]{8,12}\b/.test(sources));
 
 console.log(fail.length ? `\n실패 ${fail.length}건: ${fail.join(' / ')}` : '\nALL PASS');
 process.exit(fail.length ? 1 : 0);

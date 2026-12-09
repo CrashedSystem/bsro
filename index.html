@@ -565,6 +565,167 @@
     margin-top: 2px;
   }
   .tier-s { color: var(--gold) !important; font-weight: 700; }
+
+  /* ── 내 풀(계정 11렙) 패널 ───────────────────────────────── */
+  .pool-card { margin-bottom: 12px; }
+  .pool-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+  }
+  .pool-badge {
+    font-family: "Barlow Condensed", Pretendard, sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold);
+    background: var(--gold-dim);
+    border: 1px solid rgba(245, 185, 50, 0.35);
+    border-radius: 999px;
+    padding: 1px 8px;
+    white-space: nowrap;
+  }
+  .pool-line {
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .pool-line b { color: var(--text); font-weight: 700; }
+  .pool-line .cut { color: var(--ban); font-weight: 700; }
+  .pool-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .pool-panel {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .panel-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  @media (min-width: 640px) {
+    .panel-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    min-width: 0;
+  }
+  .field input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .pool-status { font-size: 12px; color: var(--muted); margin: 8px 0; line-height: 1.5; }
+  .pool-status.ok { color: var(--good); }
+  .pool-status.err { color: var(--ban); }
+  .pool-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    max-height: 250px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  @media (min-width: 520px) { .pool-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 900px) { .pool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .pool-chip {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+  .pool-chip.on {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--text);
+  }
+
+  /* ── 팩트 한 줄 / 밴 추천 ────────────────────────────────── */
+  .fact-line {
+    border-radius: 11px;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, var(--gold-dim), transparent 72%);
+    border: 1px solid rgba(245, 185, 50, 0.4);
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .fact-line b { color: var(--gold); }
+  .fact-line .fact-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .ban-box { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ban-head { font-size: 11.5px; color: var(--muted); }
+  .ban-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 8px;
+    min-width: 0;
+  }
+  .ban-row .bi {
+    font-family: "Barlow Condensed", sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--ban);
+    width: 14px;
+    flex-shrink: 0;
+  }
+  .ban-row .bn { font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .ban-row .bm { font-size: 11px; color: var(--muted); margin-left: auto; text-align: right; }
+  .ban-row button {
+    border: 1px solid var(--ban);
+    background: var(--ban-dim);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .rec-name .lv {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--good-dim);
+    color: var(--good);
+    margin-left: 4px;
+    vertical-align: middle;
+    font-weight: 700;
+  }
 </style>
 </head>
 <body>
@@ -576,6 +737,39 @@
     </div>
     <button class="btn-reset" id="btnReset">새 판 초기화</button>
   </header>
+
+  <!-- 0. 내 풀: 계정 11레벨 강제 / 전체 만렙 -->
+  <section class="card pool-card">
+    <div class="pool-head">
+      <div class="sec-title">🎯 내 풀 <span class="pool-badge" id="poolBadge">11렙</span></div>
+      <div class="seg" id="poolSeg">
+        <button data-pool="account" class="active">내 11렙만</button>
+        <button data-pool="all">전체 만렙</button>
+      </div>
+    </div>
+    <div class="pool-line" id="poolLine"></div>
+    <div class="pool-actions">
+      <button class="quick-tag" id="btnTagPanel">태그로 갱신</button>
+      <button class="quick-tag" id="btnPoolEdit">11렙 풀 편집 (<span id="poolCount">-</span>)</button>
+    </div>
+    <div class="pool-panel" id="poolPanel" style="display:none;">
+      <div class="panel-grid">
+        <label class="field">플레이어 태그 (프록시 없으면 프리셋 유지)
+          <input type="text" id="tagInput" placeholder="2CQYR0UCJ" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">프록시 URL (선택 · 공식 API JSON 중계)
+          <input type="text" id="proxyInput" placeholder="https://내프록시.example.com" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="pool-actions" style="margin-top:0;">
+        <button class="quick-tag" id="btnLoadTag">태그 불러오기</button>
+        <button class="quick-tag" id="btnAll11">전부 11렙</button>
+        <button class="quick-tag" id="btnNone11">전부 해제</button>
+      </div>
+      <div class="pool-status" id="poolStatus"></div>
+      <div class="pool-grid" id="poolGrid"></div>
+    </div>
+  </section>
 
   <div class="layout">
     <!-- Left: Map & Draft Board -->
@@ -597,9 +791,10 @@
         </div>
 
         <div class="controls-row">
-          <div class="seg" id="turnSeg">
-            <button data-turn="early" class="active">선픽 / 초반</button>
-            <button data-turn="late">후픽 / 막픽</button>
+          <div class="seg" id="phaseSeg">
+            <button data-phase="early" class="active">선픽 1~2</button>
+            <button data-phase="mid">일반 3~4</button>
+            <button data-phase="late">막픽 5~6</button>
           </div>
           <div class="seg" id="rankSeg">
             <button data-rank="mid" class="active">다이아~신화</button>
@@ -610,7 +805,7 @@
         <div class="draft-group">
           <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
           <div class="slots-row" id="banSlots"></div>
-          <div class="quick-bans" id="quickBans"></div>
+          <div class="ban-box" id="banBox"></div>
         </div>
 
         <div class="draft-group">
@@ -630,8 +825,9 @@
       <section class="card">
         <div class="sec-head">
           <div class="sec-title">🎯 3. 최적 픽 & 플레이스타일</div>
-          <div class="sec-sub" id="recContext">만렙 · 전체 브롤러 기준</div>
+          <div class="sec-sub" id="recContext"></div>
         </div>
+        <div class="fact-line" id="factLine"></div>
         <div class="rec-list" id="recList"></div>
         <div class="trio-box" id="trioBox"></div>
       </section>
@@ -877,9 +1073,9 @@ function mapWrOf(bid, mapId) {
 }
 
 function fmtSets(n) {
-  if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '만판';
-  if (n >= 1000) return Math.round(n / 1000) + '천판';
-  return n + '판';
+  if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '만 세트';
+  if (n >= 1000) return Math.round(n / 1000) + '천 세트';
+  return n + '세트';
 }
 
 // ── 맵별 top / trio / bans ────────────────────────────────────────────────
@@ -922,6 +1118,72 @@ function fmtSets(n) {
 const SCORE_W = 6.0;       // 이 맵 승률 1%p 차이 = 6점 (상성 1건 17점보다 맵 적합성이 우선)
 const THIN_SETS = 300;     // 이 표본(판) 미만이면 신뢰도가 낮아 감점
 const THIN_PENALTY = 10;
+const VERY_THIN_SETS = 150;   // 150판 미만은 한 단계 더 깎는다
+const VERY_THIN_PENALTY = 22;
+
+// ── 내 풀 강제(계정 11레벨) ────────────────────────────────────────────────
+// state.poolMode === 'account' 이면 state.powers[id] 가 11 이상인 픽만 후보로 남는다.
+// 10레벨 이하·미보유는 점수 계산 전에 완전히 제외한다(감점이 아니라 제거).
+const POOL_MIN_POWER = 11;
+
+function poolLevel(id) {
+  var p = state.powers && state.powers[id];
+  return typeof p === 'number' ? p : 0;
+}
+
+function inPool(id) {
+  if (!state.poolMode || state.poolMode === 'all') return true;  // 전체 만렙 모드
+  if (!state.powers) return true;                                 // 레벨 정보 없음 → 막지 않음
+  return poolLevel(id) >= POOL_MIN_POWER;
+}
+
+// ── 픽 순서(선픽/일반/막픽) 가중치 ────────────────────────────────────────
+// 선픽: 카운터당하는 위험(loses)을 크게, 카운터 가점(beats)은 약하게 → 무상성·맵 승률 싸움
+// 막픽: 카운터 가점·아군 시너지를 키우고, 물려도 되는 픽(unsafe)에 가점
+const PHASE_W = {
+  early: { safe: 11, unsafe: -13, beats: 0.55, loses: 1.35, synergy: 0.6, unsafeNoEnemy: 0 },
+  mid:   { safe: 4,  unsafe: -3,  beats: 1.00, loses: 1.00, synergy: 1.0, unsafeNoEnemy: 0 },
+  late:  { safe: -2, unsafe: 6,   beats: 1.45, loses: 0.80, synergy: 1.35, unsafeNoEnemy: 3 }
+};
+
+function phaseOf() {
+  if (PHASE_W[state.phase]) return state.phase;
+  return state.turn === 'late' ? 'late' : 'early';
+}
+
+function phaseW() { return PHASE_W[phaseOf()]; }
+
+// 카운터 적중 순서별 가중치(첫 명중 100% · 둘째 60% · 셋째 40%)
+const COUNTER_FALLOFF = [1, 0.6, 0.4];
+
+// ── 맵별 밴 후보 ──────────────────────────────────────────────────────────
+// “잘 나오면서(픽률) 잘 이기는(승률)” 픽을 자르는 게 이득이다.
+// 픽률 = 그 브롤러가 뽑힌 세트 수 / 그 맵 전체 세트 수(양 팀 6픽 합계 ÷ 6).
+// 점수 = (승률 - 50) × 픽률 — 둘 중 하나라도 납작하면 밴 값어치가 없다.
+const BAN_MIN_SETS = 1000;
+
+function banCandidates(mapId, n) {
+  var st = MAP_STAT[mapId];
+  if (!st) return [];
+  var total = 0, i;
+  for (i = 0; i < MW_IDS.length; i++) total += st[MW_IDS[i]].sets;
+  var teams = total / 6;
+  var rows = [];
+  for (i = 0; i < MW_IDS.length; i++) {
+    var id = MW_IDS[i], s = st[id];
+    var share = teams > 0 ? (s.sets / teams) * 100 : 0;
+    rows.push({
+      id: id, wr: s.sm, share: share, sets: s.sets,
+      score: (s.sm - 50) * share
+    });
+  }
+  rows.sort(function (a, b) { return b.score - a.score; });
+  var want = n || 3;
+  var pool = rows.filter(function (r) { return r.sets >= BAN_MIN_SETS && r.wr > 50; });
+  if (pool.length < want) pool = rows.filter(function (r) { return r.sets >= 300 && r.wr > 50; });
+  if (pool.length < want) pool = rows.filter(function (r) { return r.wr > 50; });
+  return pool.slice(0, want);
+}
 
 function scoreBrawler(b, curMap) {
   const st = mapWrOf(b.id, curMap.id);
@@ -934,7 +1196,10 @@ function scoreBrawler(b, curMap) {
     reasons.push(`맵 승률 ${st.sm.toFixed(1)}% · ${fmtSets(st.sets)}`);
     if (st.sets < THIN_SETS) {
       score -= THIN_PENALTY;
-      warns.push(`이 맵 표본 적음(${st.sets}판)`);
+      warns.push(`이 맵 표본 적음(${st.sets}세트)`);
+    }
+    if (st.sets < VERY_THIN_SETS) {
+      score -= VERY_THIN_PENALTY;
     }
   } else {
     // 이 맵 표본이 없는 브롤러만 전역 승률로 보수적 대체
@@ -948,33 +1213,40 @@ function scoreBrawler(b, curMap) {
   else if (topIdx > 0 && topIdx < 3) { score += 3; reasons.push('이 맵 상위 메타픽'); }
   else if (topIdx >= 3) { score += 1; }
 
-  // 선픽/후픽 안전도
-  if (state.turn === 'early') {
-    if (b.safe) { score += 9; reasons.push('선픽 안정감 높음'); }
-    else { score -= 8; warns.push('선픽 시 카운터 주의'); }
-  } else if (!b.safe && state.enemies.length > 0) {
-    score += 4;
+  // 선픽/일반/막픽 안전도 (픽 순서에 따라 가치가 뒤집힌다)
+  const pw = phaseW();
+  if (b.safe) {
+    score += pw.safe;
+    if (pw.safe >= 9) reasons.push('선픽 안정감 높음');
+  } else {
+    score += pw.unsafe;
+    if (pw.unsafe <= -8) warns.push('선픽 시 카운터 주의');
+    if (state.enemies.length === 0) score += pw.unsafeNoEnemy;
   }
 
-  // 상성: 이미 나온 상대를 내가 카운터하면 +, 상대에게 약하면 -
+  // 상성: 이미 나온 상대를 내가 카운터하면 +, 상대에게 약하면 − (픽 순서 가중)
+  // 카운터는 첫 명중만 온전히 치고, 두 번째·세 번째는 줄어든다(한 픽이 두 명을
+  // 카운터한다는 이유만으로 상위로 튀는 것을 막는다).
+  var hitIdx = 0;
   state.enemies.forEach(eid => {
     const eb = BRAWLER_MAP[eid];
     if (!eb) return;
     if (b.beats.includes(eid)) {
-      score += 17;
+      score += 17 * pw.beats * COUNTER_FALLOFF[Math.min(hitIdx, COUNTER_FALLOFF.length - 1)];
+      hitIdx++;
       reasons.push(`${eb.ko} 하드 카운터`);
     }
     if (b.loses.includes(eid)) {
-      score -= 19;
+      score -= 19 * pw.loses;
       warns.push(`${eb.ko} 상성 불리`);
     }
   });
 
-  // 아군 시너지: 이 맵 승률 상위 조합과 겹치면 +
+  // 아군 시너지: 이 맵 승률 상위 조합과 겹치면 + (막픽일수록 크게)
   if (curMap.trio.includes(b.id)) {
     const allyInTrio = state.allies.filter(aid => curMap.trio.includes(aid)).length;
     if (allyInTrio > 0) {
-      score += 12 * allyInTrio;
+      score += 12 * pw.synergy * allyInTrio;
       reasons.push('추천 3인 조합과 시너지');
     }
   }
@@ -1113,16 +1385,89 @@ const BUILDS = {
   'Grom': ['도보 순찰', '감시 레이더'],
 };
 
-// State
+// ── 원진님 계정 실측 (2026-12-10 확인 · 추정 없음) ────────────────────
+// 출처: brawlace.com/players/%232CQYR0UCJ (브롤스타즈 공식 데이터 중계)
+// 교차 확인: brawltime.ninja/profile/2CQYR0UCJ — 같은 태그·닉네임, LEGENDARY I 6203점
+// 보유 109/111, 보유분 전원 파워 11(109종) · 스타파워 218/222 · 가젯 218/222
+// 하이퍼차지 109/109 · 기어 244/701(미플·발리 0개) · 버피 97
+// → 이 계정은 11렙 강제 필터로 걸러지는 픽이 없다. 필터는 다른 태그를 넣었을 때와
+//   직접 풀을 줄였을 때를 위해 동작한다(실측 결과는 보고에 그대로 적었다).
+const ACCOUNT = {
+  tag: '2CQYR0UCJ',
+  name: '모르면 가만히 있어봐',
+  checked: '2026-12-10',
+  source: 'brawlace.com/players/%232CQYR0UCJ',
+  maxPower: 11,
+  owned: 109,
+  total: 111,
+  starPowers: '218/222',
+  gadgets: '218/222',
+  hypercharge: '109/109',
+  gears: '244/701',
+  gearsZero: ['Meeple', 'Barley'],
+  power11: [
+    'Chuck', 'Mr. P', 'Bo', 'Bolt', 'Hank', 'Bibi', 'Edgar', 'Melodie', 'Surge', 'Juju', 'Thunder Frogs', 'Nori',
+    'Vince', 'Lou', 'Emz', 'Spike', 'Jacky', 'El Primo', 'Rosa', 'Rico', 'Brock', 'Piper', 'Nani', 'Sprout', 'Ollie',
+    'Damian', 'Tara', 'Janet', '8-Bit', 'Colt', 'Colette', 'Nita', 'Ash', 'Draco', 'Kenji', 'Pearl', 'Mico', 'Angelo',
+    'Gus', 'Gray', 'Gene', 'Najia', 'Larry & Lawrie', 'Barley', 'Tick', 'Jessie', 'Amber', 'Chester', 'Sam', 'Trunk',
+    'Willow', 'Doug', 'R-T', 'Gale', 'Cordelius', 'Mortis', 'Leon', 'Sandy', 'Griff', 'Carl', 'Shelly', 'Bull',
+    'Dynamike', 'Frank', 'Mandy', 'Belle', 'Charlie', 'Otis', 'Maisie', 'Lily', 'Kit', 'Berry', 'Byron', 'Crow', 'Lumi',
+    'Max', 'Poco', 'Ruffs', 'Squeak', 'Stu', 'Darryl', 'Clancy', 'Moe', 'Bonnie', 'Penny', 'Lola', 'Fang', 'Buzz', 'Meg',
+    'Eve', 'Pam', 'Meeple', 'Shade', 'Kaze', 'Alli', 'Glowy', 'Sirius', 'Ziggy', 'Finx', 'Cosmo', 'Mina', 'Pierce',
+    'Wendy', 'Gigi', 'Starr Nova', 'Jae-Yong', 'Buster', 'Bea', 'Grom'
+  ]
+};
+
+// 어카운트 프리셋 / 저장된 내 11렙 풀
+const PROXY_DEFAULT = 'https://indev.asuscomm.com/bsro-api';
 const LS_KEY_MAP = 'brawl_draft_map_v1';
-const LS_KEY_TURN = 'brawl_draft_turn_v1';
+const LS_KEY_PHASE = 'brawl_draft_phase_v1';
+const LS_KEY_TURN = 'brawl_draft_turn_v1';   // 구버전 호환(phase 저장 전 값만 읽음)
 const LS_KEY_RANK = 'brawl_draft_rank_v1';
+const LS_KEY_POOL_MODE = 'brawl_draft_poolmode_v1';
+const LS_KEY_POWERS = 'brawl_draft_powers_v1';
+const LS_KEY_TAG = 'brawl_draft_tag_v1';
+const LS_KEY_PROXY = 'brawl_draft_proxy_v1';
+
+function presetPowers() {
+  var o = {};
+  ACCOUNT.power11.forEach(function (id) { o[id] = ACCOUNT.maxPower; });
+  return o;
+}
+
+// 실측 당시 보유 스타파워/가젯 수 (brawlace 표: 보유 109종 전부 스타파워 2 · 가젯 2)
+function presetOwned() {
+  var o = {};
+  ACCOUNT.power11.forEach(function (id) { o[id] = [2, 2]; });
+  return o;
+}
+
+function loadPowers() {
+  var raw = localStorage.getItem(LS_KEY_POWERS);
+  if (!raw) return presetPowers();
+  try {
+    var o = JSON.parse(raw), out = {};
+    Object.keys(o).forEach(function (id) {
+      var v = +o[id];
+      if (v > 0 && BRAWLER_MAP[id]) out[id] = v;
+    });
+    return out;
+  } catch (e) { return presetPowers(); }
+}
 
 let state = {
   mode: 'gem',
   mapId: localStorage.getItem(LS_KEY_MAP) || 'double-swoosh',
-  turn: localStorage.getItem(LS_KEY_TURN) || 'early',
+  phase: localStorage.getItem(LS_KEY_PHASE) || (localStorage.getItem(LS_KEY_TURN) === 'late' ? 'late' : 'early'),
+  turn: 'early',
   rank: localStorage.getItem(LS_KEY_RANK) || 'mid',
+  poolMode: localStorage.getItem(LS_KEY_POOL_MODE) || 'account',
+  powers: loadPowers(),
+  owned: presetOwned(),
+  tag: localStorage.getItem(LS_KEY_TAG) || ACCOUNT.tag,
+  proxy: localStorage.getItem(LS_KEY_PROXY) || PROXY_DEFAULT,
+  tagState: '',
+  tagStateKind: '',
   bans: [],
   allies: [],
   enemies: [],
@@ -1182,11 +1527,12 @@ function renderMaps() {
 }
 
 function renderControls() {
-  document.querySelectorAll('#turnSeg button').forEach(b => {
-    b.classList.toggle('active', b.dataset.turn === state.turn);
+  const phaseLabels = { early: '선픽 1~2픽', mid: '일반 3~4픽', late: '막픽 5~6픽' };
+  document.querySelectorAll('#phaseSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.phase === state.phase);
     b.onclick = () => {
-      state.turn = b.dataset.turn;
-      localStorage.setItem(LS_KEY_TURN, state.turn);
+      state.phase = b.dataset.phase;
+      localStorage.setItem(LS_KEY_PHASE, state.phase);
       renderAll();
     };
   });
@@ -1198,6 +1544,73 @@ function renderControls() {
       renderAll();
     };
   });
+}
+
+function renderPool() {
+  const ids = Object.keys(state.powers).filter(id => state.powers[id] >= POOL_MIN_POWER);
+  const n = ids.length;
+  const accountMode = state.poolMode === 'account';
+
+  document.querySelectorAll('#poolSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.pool === state.poolMode);
+    b.onclick = () => {
+      state.poolMode = b.dataset.pool;
+      localStorage.setItem(LS_KEY_POOL_MODE, state.poolMode);
+      renderAll();
+    };
+  });
+
+  document.getElementById('poolBadge').textContent =
+    accountMode ? `11렙 ${n}종` : `전체 ${BRAWLERS.length}종`;
+  document.getElementById('poolCount').textContent = n;
+
+  const cut = BRAWLERS.length - n;
+  let line;
+  if (accountMode) {
+    line = `<span><b>${ACCOUNT.name}</b> #${state.tag.replace(/^#/, '')} · ${ACCOUNT.checked} 실측</span>` +
+      `<span>파워 ${ACCOUNT.maxPower} <b>${n}종</b>만 추천${cut > 0 ? ` · <span class="cut">${cut}종 제외</span>` : ''}</span>` +
+      `<span>스타파워 ${ACCOUNT.starPowers} · 가젯 ${ACCOUNT.gadgets}</span>` +
+      `<span>기어 ${ACCOUNT.gears} · 버피 97</span>`;
+  } else {
+    line = `<span>전체 만렙 모드 — ${BRAWLERS.length}종 전부 후보</span>` +
+      `<span>내 11렙(${n}종)은 저장돼 있다. 모드만 바꾸면 돌아온다.</span>`;
+  }
+  document.getElementById('poolLine').innerHTML = line;
+
+  // 편집 그리드
+  const grid = document.getElementById('poolGrid');
+  const cur = MAPS.find(m => m.id === state.mapId);
+  const list = BRAWLERS.slice().sort((a, b) => {
+    const ao = state.powers[a.id] >= POOL_MIN_POWER ? 0 : 1;
+    const bo = state.powers[b.id] >= POOL_MIN_POWER ? 0 : 1;
+    if (ao !== bo) return ao - bo;
+    const as = mapWrOf(a.id, cur.id), bs = mapWrOf(b.id, cur.id);
+    return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
+  });
+  grid.innerHTML = list.map(b =>
+    `<button class="pool-chip ${state.powers[b.id] >= POOL_MIN_POWER ? 'on' : ''}" data-pool-id="${b.id}">${b.ko}</button>`
+  ).join('');
+  grid.querySelectorAll('[data-pool-id]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.poolId;
+      if (state.powers[id] >= POOL_MIN_POWER) delete state.powers[id];
+      else state.powers[id] = POOL_MIN_POWER;
+      localStorage.setItem(LS_KEY_POWERS, JSON.stringify(state.powers));
+      renderAll();
+    };
+  });
+
+  // 태그 입력/프록시 값
+  const tagEl = document.getElementById('tagInput');
+  if (document.activeElement !== tagEl) tagEl.value = state.tag.replace(/^#/, '');
+  const pxEl = document.getElementById('proxyInput');
+  if (document.activeElement !== pxEl) pxEl.value = state.proxy;
+
+  const st = document.getElementById('poolStatus');
+  st.className = 'pool-status ' + (state.tagStateKind || '');
+  st.textContent = state.tagState ||
+    `기본 프록시 ${PROXY_DEFAULT} — 태그를 넣으면 ${PROXY_DEFAULT}/v1/players/%23TAG 로 받아 파워 11만 남긴다. ` +
+    `프록시가 막히면 이 화면의 프리셋/수동 편집이 그대로 동작한다. (미니앱 화면은 외부 네트워크가 막혀 있어 태그 조회는 웹에서만 된다.)`;
 }
 
 function renderSlots() {
@@ -1213,15 +1626,25 @@ function renderSlots() {
   }
   banEl.innerHTML = banHtml;
 
-  // Quick ban suggestions for current map
+  // 이 맵 밴 TOP 3 (승률 × 픽률)
   const cur = MAPS.find(m => m.id === state.mapId);
   const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
-  const qb = document.getElementById('quickBans');
-  const availBans = cur.bans.filter(id => !used.has(id));
-  qb.innerHTML = availBans.length && state.bans.length < 6
-    ? `<span style="font-size:11px;color:var(--muted);align-self:center;">추천 밴:</span>` +
-      availBans.map(id => `<button class="quick-tag" data-qban="${id}">+ ${BRAWLER_MAP[id]?.ko || id}</button>`).join('')
-    : '';
+  const bb = document.getElementById('banBox');
+  if (banCount >= 6) {
+    bb.innerHTML = '';
+  } else {
+    const cands = banCandidates(cur.id, 8).filter(r => !used.has(r.id)).slice(0, 3);
+    bb.innerHTML =
+      `<div class="ban-head">${banCount === 0 ? '드래프트 전 — 이 맵에서 자르면 이득인 밴 TOP 3' : '남은 밴 추천'}` +
+      ` <span style="opacity:.7">(승률×픽률 · ${MAP_WR_META.from.slice(5)}~${MAP_WR_META.to.slice(5)} 실측)</span></div>` +
+      cands.map((r, i) => `
+        <div class="ban-row">
+          <span class="bi">${i + 1}</span>
+          <span class="bn">${BRAWLER_MAP[r.id]?.ko || r.id}</span>
+          <span class="bm">승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%</span>
+          <button data-qban="${r.id}">밴</button>
+        </div>`).join('');
+  }
 
   // Allies (max 2)
   const allyEl = document.getElementById('allySlots');
@@ -1260,32 +1683,64 @@ function renderSlots() {
 function renderRecommendations() {
   const curMap = MAPS.find(m => m.id === state.mapId);
   const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+  const accountMode = state.poolMode === 'account';
+  const poolIds = Object.keys(state.powers).filter(id => state.powers[id] >= POOL_MIN_POWER);
 
   const candidates = BRAWLERS
-    .filter(b => !used.has(b.id))
+    .filter(b => !used.has(b.id) && inPool(b.id))
     .map(b => scoreBrawler(b, curMap))
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
+  const phaseLabel = { early: '선픽 1~2픽 기준', mid: '일반 3~4픽 기준', late: '막픽 5~6픽 기준' }[phaseOf()];
   const ctxParts = [`${curMap.ko}`];
   if (state.enemies.length) ctxParts.push(`상대 ${state.enemies.length}명 반영`);
   if (state.allies.length) ctxParts.push(`아군 ${state.allies.length}명 시너지`);
-  ctxParts.push(state.turn === 'early' ? '선픽 기준' : '후픽 카운터 기준');
+  ctxParts.push(accountMode ? `11렙 ${poolIds.length}종` : '전체 만렙');
+  ctxParts.push(phaseLabel);
   document.getElementById('recContext').textContent = ctxParts.join(' · ');
+
+  // 팩트 한 줄 진단
+  const best = candidates[0];
+  const factEl = document.getElementById('factLine');
+  if (!best) {
+    factEl.innerHTML = `<div>이 맵·상황에 남은 11렙 픽이 없다. 밴/픽을 지우거나 11렙 풀을 채워라.</div>`;
+  } else {
+    const st = best.stat;
+    const wrTxt = st ? `이 맵 ${st.sm.toFixed(1)}%(${fmtSets(st.sets)})` : `전역 ${best.b.wr}%`;
+    let head;
+    if (accountMode) {
+      const cut = BRAWLERS.length - poolIds.length;
+      head = `11레벨 <b>${poolIds.length}종</b> 중 최적 픽: <b>${best.b.ko}</b>` +
+        (cut > 0 ? ` — 10렙 이하·미보유 ${cut}종은 후보에서 뺐다` : '');
+    } else {
+      head = `전체 <b>${BRAWLERS.length}종</b> 기준 최적 픽: <b>${best.b.ko}</b>`;
+    }
+    let sub = `${wrTxt} · 상대 ${state.enemies.length}명 · 아군 ${state.allies.length}명 반영. `;
+    sub += accountMode
+      ? `상황이 빡세도 네 11렙 풀에선 이게 최선이다.`
+      : `유튜버 티어표는 누가 밴되고 누가 먼저 뽑히는지를 모른다. 이건 랭크전 ${fmtSets(MAP_WR_META.sets)} 실측이다.`;
+    factEl.innerHTML = `<div>${head}</div><div class="fact-sub">${sub}</div>`;
+  }
 
   const recEl = document.getElementById('recList');
   recEl.innerHTML = candidates.map((item, idx) => {
     const { b, score, reasons, warns, tactic } = item;
-    // 점수 상한이 커져(지형 가점/감점) 상위 카드가 99%로 뭉개지지 않도록 표시 스케일만 조정
+    // 점수 상한이 커져 지형 가점/감점이 커져도 상위 카드가 99%로 뭉개지지 않도록 표시 스케일만 조정
     const fitPct = Math.min(99, Math.max(52, Math.round(52 + score * 0.42)));
     const reasonTags = reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${r}</span>`).join('');
     const warnTags = warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${w}</span>`).join('');
+    const lv = state.powers[b.id];
+    const lvTag = accountMode && lv ? `<span class="lv">파워 ${lv}</span>` : '';
+    const own = state.owned[b.id];
+    const ownPill = own ? `<span class="build-pill"><b>내 보유</b> 스타파워 ${own[0]}/2 · 가젯 ${own[1]}/2</span>` : '';
+    const noGear = ACCOUNT.gearsZero.indexOf(b.id) >= 0;
     return `
       <div class="rec-card ${idx === 0 ? 'top1' : ''}">
         <div class="rec-top">
           <div class="rec-name-wrap">
             <div class="rec-rank">${idx + 1}</div>
-            <div class="rec-name">${b.ko}</div>
+            <div class="rec-name">${b.ko}${lvTag}</div>
             <span class="rec-role">${b.role} · ${b.tier}</span>
           </div>
           <div class="rec-score">추천도 ${fitPct}%</div>
@@ -1297,9 +1752,10 @@ function renderRecommendations() {
         <div class="build-row">
           <span class="build-pill"><b>스타파워</b> ${(BUILDS[b.id] || ['추천 스타파워', '추천 가젯'])[0]}</span>
           <span class="build-pill"><b>가젯</b> ${(BUILDS[b.id] || ['추천 스타파워', '추천 가젯'])[1]}</span>
+          ${ownPill}
         </div>
         <div class="playstyle-box">
-          <div class="ps-title">플레이스타일 제안 (만렙 기준 · 기어 자유)</div>
+          <div class="ps-title">플레이스타일 제안 (만렙 기준 · 기어 자유${noGear ? ' · 내 계정 기어 0개' : ''})</div>
           <div>${tactic}</div>
         </div>
       </div>
@@ -1309,7 +1765,7 @@ function renderRecommendations() {
   const trioNames = curMap.trio.map(id => BRAWLER_MAP[id]?.ko || id).join(' · ');
   document.getElementById('trioBox').innerHTML = `
     <strong>🏆 ${curMap.ko} 실측 승률 상위 3인 조합:</strong> ${trioNames}
-    <div style="color:var(--muted);margin-top:2px;">이 맵 랭크전 승률 상위 픽을 역할이 겹치지 않게 묶은 조합이에요. 밴이 안 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
+    <div style="color:var(--muted);margin-top:2px;">이 맵 랭크전 승률 상위 픽을 역할이 겹치지 않게 묶은 조합이다. 밴이 안 열렸다면 위 1·2순위 픽으로 역할을 대체하라.</div>
   `;
 }
 
@@ -1356,10 +1812,14 @@ function renderModalContent() {
   grid.innerHTML = list.map(b => {
     const isUsed = used.has(b.id);
     const isMapTop = curMap.top.includes(b.id);
+    const lv = state.powers[b.id];
+    const meta = isMapTop
+      ? '★맵추천 ' + mapWrOf(b.id, curMap.id).sm.toFixed(1) + '%'
+      : (lv ? 'P' + lv + ' · ' : '미보유 · ') + b.role + ' · ' + b.tier;
     return `
       <button class="b-item ${isUsed ? 'disabled' : ''}" data-id="${b.id}">
         <div class="b-name">${b.ko}</div>
-        <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${isMapTop ? '★맵추천 ' + mapWrOf(b.id, curMap.id).sm.toFixed(1) + '%' : b.role + ' · ' + b.tier}</div>
+        <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${meta}</div>
       </button>
     `;
   }).join('');
@@ -1391,10 +1851,130 @@ document.getElementById('btnReset').onclick = () => {
   renderAll();
 };
 
+// ── 내 풀: 태그 조회 / 11렙 풀 편집 ─────────────────────────────────
+function normTag(t) {
+  return String(t || '').trim().replace(/^#/, '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+}
+
+// "Mr. P" · "MR_P" · "MR P" 를 같게 본다
+function normName(s) {
+  return String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+}
+
+const NAME_INDEX = (function () {
+  // 공식 API는 영문 id를 준다(예: MR_P, EL_PRIMO, 8-BIT, LARRY_&_LAWRIE).
+  // 한글 음역은 정규화하면 'P'·''처럼 부서져 오매칭이 생기므로 id만 색인한다.
+  var o = {};
+  BRAWLERS.forEach(function (b) {
+    var k = normName(b.id);
+    if (k) o[k] = b.id;
+  });
+  o['MRP'] = 'Mr. P';            // 표기 흔들림 대비
+  o['8BIT'] = '8-Bit';
+  o['LARRYLAWRIE'] = 'Larry & Lawrie';
+  return o;
+})();
+
+function findBrawlerId(name) {
+  var k = normName(name);
+  if (!k) return null;
+  return NAME_INDEX[k] || null;
+}
+
+// 공식 API(/v1/players/%23TAG) JSON → 내 11렙 풀
+function poolFromApi(json) {
+  var arr = (json && json.brawlers) || [];
+  var powers = {}, owned = {}, matched = 0, eleven = 0;
+  arr.forEach(function (item) {
+    var id = findBrawlerId(item && item.name);
+    if (!id) return;
+    matched++;
+    var p = +item.power || 0;
+    if (p > (powers[id] || 0)) powers[id] = p;
+    if (p >= POOL_MIN_POWER) eleven++;
+    owned[id] = [
+      (item.starPowers && item.starPowers.length) || 0,
+      (item.gadgets && item.gadgets.length) || 0
+    ];
+  });
+  return { powers: powers, owned: owned, matched: matched, eleven: eleven, name: (json && json.name) || '' };
+}
+
+document.getElementById('btnTagPanel').onclick = () => {
+  const p = document.getElementById('poolPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+};
+document.getElementById('btnPoolEdit').onclick = () => {
+  const p = document.getElementById('poolPanel');
+  p.style.display = 'block';
+  document.getElementById('poolGrid').scrollIntoView({ block: 'nearest' });
+};
+
+document.getElementById('tagInput').oninput = (e) => {
+  state.tag = normTag(e.target.value);
+  localStorage.setItem(LS_KEY_TAG, state.tag);
+};
+document.getElementById('proxyInput').oninput = (e) => {
+  state.proxy = e.target.value.trim();
+  localStorage.setItem(LS_KEY_PROXY, state.proxy);
+};
+
+document.getElementById('btnAll11').onclick = () => {
+  state.powers = {};
+  BRAWLERS.forEach(b => { state.powers[b.id] = POOL_MIN_POWER; });
+  localStorage.setItem(LS_KEY_POWERS, JSON.stringify(state.powers));
+  state.tagState = '전부 11렙으로 바꿈 — 저장된 태그와 무관한 수동 풀이다.';
+  state.tagStateKind = 'ok';
+  renderAll();
+};
+document.getElementById('btnNone11').onclick = () => {
+  state.powers = {};
+  localStorage.setItem(LS_KEY_POWERS, JSON.stringify(state.powers));
+  state.tagState = '풀을 비웠다 — 추천할 픽이 없다. 필요한 브롤러만 다시 체크하라.';
+  state.tagStateKind = 'err';
+  renderAll();
+};
+
+document.getElementById('btnLoadTag').onclick = async () => {
+  const tag = normTag(state.tag);
+  const base = (state.proxy || PROXY_DEFAULT).replace(/\/+$/, '');
+  if (!tag) {
+    state.tagState = '태그를 먼저 넣어라.';
+    state.tagStateKind = 'err';
+    return renderPool();
+  }
+  const url = base + '/v1/players/%23' + tag;
+  state.tagState = `조회 중 · ${url}`;
+  state.tagStateKind = '';
+  renderPool();
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    const parsed = poolFromApi(j);
+    if (!parsed.matched) throw new Error('brawlers 배열이 비었거나 이름을 하나도 못 맞췄다 · 형식 확인 필요');
+    if (!parsed.eleven) throw new Error('파워 11 브롤러가 하나도 없다 · 태그/데이터 확인 필요');
+    state.powers = parsed.powers;
+    if (parsed.owned) state.owned = parsed.owned;
+    localStorage.setItem(LS_KEY_POWERS, JSON.stringify(parsed.powers));
+    localStorage.setItem(LS_KEY_TAG, tag);
+    state.poolMode = 'account';
+    localStorage.setItem(LS_KEY_POOL_MODE, state.poolMode);
+    state.tagState = `#${tag} 반영 완료 — ${parsed.name} · 파워 11 ${parsed.eleven}종(매칭 ${parsed.matched}종) · 10렙 이하·미보유는 후보에서 제외`;
+    state.tagStateKind = 'ok';
+    renderAll();
+  } catch (e) {
+    state.tagState = `조회 실패(${e.message}) — 프록시가 막혀도 내장 프리셋/수동 11렙 편집으로 그대로 돌아간다.`;
+    state.tagStateKind = 'err';
+    renderPool();
+  }
+};
+
 function renderAll() {
   renderModes();
   renderMaps();
   renderControls();
+  renderPool();
   renderSlots();
   renderRecommendations();
 }

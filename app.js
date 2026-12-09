@@ -489,7 +489,7 @@
               <span class="rec-role">${esc(b.role)} · ${esc(b.tier)}</span>
             </div>
             <div class="rec-actions">
-              <div class="rec-score">추천도 ${item.fitPct}%</div>
+              <div class="rec-score"><span class="rs-lbl">추천도 </span>${item.fitPct}%</div>
               <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">🚫 밴됨</button>
             </div>
           </div>

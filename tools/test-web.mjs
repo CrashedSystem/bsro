@@ -192,7 +192,7 @@ check('플로팅 모드 꺼짐', !body.classList.contains('compact'));
 check('manifest 링크(상대 경로)', [...window.document.querySelectorAll('link')]
   .some(l => l.rel === 'manifest' && l.getAttribute('href') === 'manifest.webmanifest'));
 check('theme-color 메타', [...window.document.querySelectorAll('meta')]
-  .some(m => m.name === 'theme-color' && m.content === '#0f131a'));
+  .some(m => m.name === 'theme-color' && m.content === '#000000'));
 
 // ── 밴픽 입력 (모달) ─────────────────────────────────────────────────────
 $$('#enemySlots [data-act="add-enemy"]')[0].onclick();

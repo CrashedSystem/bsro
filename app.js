@@ -303,7 +303,7 @@
     let line;
     if (mine) {
       line = `<span>내 11렙 <b>${n}종</b>만 추천</span>` +
-        (freeAdd ? `<span>🎁 무료 만렙 <b>${freeAdd}종</b> 합산</span>` : '') +
+        (freeAdd ? `<span>무료 만렙 <b>${freeAdd}종</b> 합산</span>` : '') +
         (cut > 0 ? `<span class="cut">${cut}종 제외</span>` : '') +
         (state.tag ? `<span>#${esc(state.tag)}</span>` : '') +
         (countOwned() ? `<span>스타파워 ${ownedSum(0)} · 가젯 ${ownedSum(1)}</span>` : '');
@@ -467,7 +467,7 @@
     const src = mm.src === 'draftlookout' ? 'Draft Lookout 랭크전' : '랭크전';
     // 핵심(지형·전략)은 크게, 출처·표본 같은 부가 메타는 아주 작게.
     $('mapInfoBar').innerHTML = `
-      ${terr.tags.length ? `<div class="mi-terrain">🌿 ${esc(terr.text)} <span class="mi-why">${esc(terr.why)}</span></div>` : ''}
+      ${terr.tags.length ? `<div class="mi-terrain">${esc(terr.text)} <span class="mi-why">${esc(terr.why)}</span></div>` : ''}
       <div class="mi-strategy">${esc(cur.desc)}</div>
       <div class="mi-meta"><strong>실측 상위 4픽</strong> ${esc(topKo)} · ${esc(src)} ${esc(mm.winRange || '')} · 표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
     `;
@@ -548,16 +548,16 @@
       let cls = '';
       let html;
       if (!d) {
-        html = `내 픽 번호(1~6)를 고르면 차례가 저절로 바뀝니다 · 지금은 <b>${ti.target === 'ally' ? '🟦 아군' : '🟥 상대'} ${ti.nth}번째</b>`;
+        html = `내 픽 번호(1~6)를 고르면 차례가 저절로 바뀝니다 · 지금은 <b>${ti.target === 'ally' ? '아군' : '상대'} ${ti.nth}번째</b>`;
       } else if (ti.idx === state.slot - 1) {
         cls = 'mine';
-        html = `🎯 <b>지금 내 ${state.slot}번 픽 차례</b> · ${mineLabel} — 아래 추천에서 고르세요`;
+        html = `<b>지금 내 ${state.slot}번 픽 차례</b> · ${mineLabel} — 아래 추천에서 고르세요`;
       } else if (ti.done) {
         cls = 'done';
         html = `양 팀 6픽이 다 찼습니다 · ${mineLabel} · 새 판으로 다시 시작`;
       } else {
         cls = ti.target;
-        html = `지금 넣을 차례: <b>${ti.target === 'ally' ? '🟦 아군' : '🟥 상대'} ${ti.nth}번째</b> · ${mineLabel}`;
+        html = `지금 넣을 차례: <b>${ti.target === 'ally' ? '아군' : '상대'} ${ti.nth}번째</b> · ${mineLabel}`;
       }
       line.className = 'turn-line ' + cls;
       line.innerHTML = html;
@@ -639,7 +639,7 @@
     renderMajor('enemy', 'enemyMajor', 3);
   }
 
-  // 플로팅 2단계: [🟦 아군 넣기 | 🟥 상대 넣기] — 메이저 원탭 그리드가 어느 팀에 꽂힐지 정한다.
+  // 플로팅 2단계: [아군 넣기 | 상대 넣기] — 메이저 원탭 그리드가 어느 팀에 꽂힐지 정한다.
   // 스네이크 순서(선공→후공→후공→선공→선공→후공)에 따라 **자동으로** 그 팀으로 바뀐다.
   // 손으로 누르면 그 턴만 덮어쓰고, 픽 수가 바뀌면 다시 자동 차례로 돌아간다.
   function renderPickTarget() {
@@ -657,10 +657,10 @@
       b.onclick = () => { state.pickTarget = t; state.targetOverride = key; renderAll(); };
     });
     const fs = $('floatSearch');
-    if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '🔍 상대 브롤러 이름 검색' : '🔍 아군 브롤러 이름 검색';
+    if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '상대 브롤러 이름 검색' : '아군 브롤러 이름 검색';
   }
 
-  // 맵의 픽률×승률 상위 **17종**을 초상화 그리드로 + 18번째 칸은 🔍 검색 타일.
+  // 맵의 픽률×승률 상위 **17종**을 초상화 그리드로 + 18번째 칸은 검색 타일.
   // used 는 디밍, 슬롯이 차면 탭 무시. 6×3 = 18칸이 딱 맞는다.
   function renderMajor(kind, elId, limit) {
     const el = $(elId);
@@ -672,7 +672,7 @@
     const full = slots.length >= limit;
     const head = kind === 'ban' ? '초상화 원탭 밴' : '초상화 원탭 픽';
     el.innerHTML =
-      `<div class="major-head">⚡ 메이저 메타 17 <span>${head} · 픽률×승률${full ? ' · 슬롯 가득 참' : ''}</span></div>` +
+      `<div class="major-head">메이저 메타 17 <span>${head} · 픽률×승률${full ? ' · 슬롯 가득 참' : ''}</span></div>` +
       `<div class="major-grid">` + rows.map(r => {
         const b = model.byId[r.id];
         const isUsed = used.has(r.id);
@@ -682,7 +682,7 @@
           `${portrait(b, 30)}<span class="mj-n">${esc(b.ko)}</span><span class="mj-w">${r.wr.toFixed(0)}%</span></button>`;
       }).join('') +
       `<button type="button" class="mj mj-search" data-mj-search="${esc(kind)}" title="이름으로 전체 109종에서 찾기">` +
-      `<span class="mj-ico">🔍</span><span class="mj-n">검색</span></button>` +
+      `<span class="mj-ico">${icon('search', 22)}</span><span class="mj-n">검색</span></button>` +
       `</div>`;
     el.querySelectorAll('[data-mj]').forEach(btn => {
       btn.onclick = () => addMajor(kind, limit, btn.dataset.mj);
@@ -757,8 +757,8 @@
         : `전체 <b>${model.brawlers.length}종</b> 기준 최적 픽: <b>${esc(ko(best.id))}</b>`;
       const sub = `${wrTxt} · 상대 ${state.enemies.length}명 · 아군 ${state.allies.length}명 반영. ` +
         (bestWr < 50
-          ? (mine ? '⚠ 맵 실측 50% 미만 — 네 11렙 풀에서 가장 덜 나쁜 픽이다. 풀을 늘리면 더 나은 픽이 나온다.'
-                  : '⚠ 맵 실측 50% 미만 — 이 맵에서 이 픽은 데이터가 밀지 않는다.')
+          ? (mine ? '맵 실측 50% 미만 — 네 11렙 풀에서 가장 덜 나쁜 픽이다. 풀을 늘리면 더 나은 픽이 나온다.'
+                  : '맵 실측 50% 미만 — 이 맵에서 이 픽은 데이터가 밀지 않는다.')
           : (mine ? '상황이 빡세도 네 11렙 풀에선 이게 최선이다.'
                   : '유튜버 티어표는 누가 밴되고 누가 먼저 뽑히는지 모른다. 이건 맵 실측이다.'));
       fact.innerHTML = `<div>${head}</div><div class="fact-sub">${esc(sub)}</div>`;
@@ -772,7 +772,7 @@
       const slots = buildSlots(b);
       const lvTag = (mine ? `<span class="lv">11렙</span>` : '') +
         (state.free.indexOf(item.id) !== -1 && state.pool.indexOf(item.id) === -1
-          ? `<span class="lv free" title="경쟁전 이달의 무료 만렙">🎁 무료</span>` : '');
+          ? `<span class="lv free" title="경쟁전 이달의 무료 만렙">무료</span>` : '');
       const own = state.owned[b.id];
       const ownPill = Array.isArray(own)
         ? `<span class="build-pill"><b>내 보유</b> 스타파워 ${own[0]}/2 · 가젯 ${own[1]}/2</span>` : '';
@@ -782,39 +782,37 @@
       const effWr = statWr != null ? statWr : b.wr;
       const under = effWr < 50.0;
       const underdog = under
-        ? `<div class="underdog">⚠ 어거지 추천 (맵 승률 ${effWr.toFixed(1)}%)` +
+        ? `<div class="underdog">어거지 추천 (맵 승률 ${effWr.toFixed(1)}%)` +
           `<span class="underdog-sub">${mine ? '내 11렙 풀 안에서 어쩔 수 없이 고른 차선책' : '이 맵 실측 50% 미만 — 데이터가 밀지 않는다'}</span></div>`
         : '';
       return `
-        <div class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
+        <article class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
           <div class="rec-top">
-            <div class="rec-name-wrap">
-              ${portrait(b, 40)}
-              <div class="rec-rank">${idx + 1}</div>
+            <div class="rec-face">${portrait(b, 52)}</div>
+            <div class="rec-id">
               <div class="rec-name">${esc(b.ko)}${lvTag}</div>
-              <span class="rec-role">${esc(b.role)} · ${esc(b.tier)}</span>
+              <div class="rec-sub">${esc(b.role)} · ${esc(b.tier)}</div>
             </div>
-            <div class="rec-actions">
-              <div class="rec-score"><span class="rs-lbl">추천도 </span>${item.fitPct}%</div>
-              <span class="rec-wr" title="이 맵 실측 승률">${effWr.toFixed(1)}%</span>
-              <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">🚫 밴됨</button>
+            <div class="rec-tail">
+              <div class="rec-score" title="이 맵 실측 승률 ${effWr.toFixed(1)}%">
+                <span class="rs-lbl">추천도</span><span class="rs-v">${item.fitPct}%</span>
+              </div>
+              <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">밴됨</button>
             </div>
           </div>
-          ${underdog}
-          <div class="rec-reasons">
+          <div class="rec-meta">
             ${reasonTags || `<span class="reason-pill">전역 승률 ${b.wr}%</span>`}
             ${warnTags}
-          </div>
-          <div class="build-row">
             <span class="build-pill"><b>${slots.star}스파</b> ${esc(build[0])}</span>
             <span class="build-pill"><b>${slots.gadget}가젯</b> ${esc(build[1])}</span>
             ${ownPill}
           </div>
+          ${underdog}
           <div class="playstyle-box">
             <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준)</div>
             <div>${esc(item.tip || item.tactic || b.style || '')}</div>
           </div>
-        </div>`;
+        </article>`;
     }).join('');
 
     // 추천 카드의 '밴됨' — 이 브롤러가 실제로 밴된 상태면 한 번 눌러 밴 슬롯에 넣고 바로 재계산.
@@ -824,8 +822,8 @@
 
     const trioNames = cur.trio.map(id => ko(id)).join(' · ');
     $('trioBox').innerHTML = `
-      <strong>🏆 ${esc(cur.ko)} 실측 승률 상위 3인 조합:</strong> ${esc(trioNames)}
-      <div style="color:var(--muted);margin-top:2px;">역할이 겹치지 않게 묶은 실측 조합입니다. 밴이 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
+      <strong>${esc(cur.ko)} 실측 승률 상위 3인 조합:</strong> ${esc(trioNames)}
+      <div>역할이 겹치지 않게 묶은 실측 조합입니다. 밴이 열렸다면 위 1·2순위 픽으로 역할을 대신하세요.</div>
     `;
   }
 
@@ -839,8 +837,8 @@
       return;
     }
     state.bans.push(id);
-    setStatus(`🚫 ${ko(id)} 밴 — 추천을 다시 계산했습니다.`);
-    setTimeout(() => { if ($('loadStatus').textContent.startsWith('🚫')) setStatus(''); }, 1800);
+    setStatus(`${ko(id)} 밴 — 추천을 다시 계산했습니다.`);
+    setTimeout(() => { if ($('loadStatus').textContent.indexOf('밴 —') !== -1) setStatus(''); }, 1800);
     renderAll();
   }
 
@@ -850,7 +848,7 @@
     state.search = String(initialSearch || '');
     state.roleFilter = '전체';
     $('searchInput').value = state.search;
-    const titles = { ban: '🚫 밴 브롤러 선택', ally: '🟦 아군 픽 선택', enemy: '🟥 상대 픽 선택' };
+    const titles = { ban: '밴 브롤러 선택', ally: '아군 픽 선택', enemy: '상대 픽 선택' };
     $('modalTitle').textContent = titles[targetType];
     renderModalContent();
     $('modalBackdrop').classList.add('open');
@@ -929,7 +927,7 @@
       const st = E.mapWrOf(model, b.id, cur.id);
       const isMapTop = cur.top.includes(b.id);
       const tag = isMapTop
-        ? `★맵추천 ${st ? st.sm.toFixed(1) + '%' : ''}`
+        ? `맵추천 ${st ? st.sm.toFixed(1) + '%' : ''}`
         : `${b.role} · ${b.tier}`;
       const outOfPool = state.poolMode === 'mine' && !pool.has(b.id) ? ' · 11렙 밖' : '';
       return `
@@ -964,7 +962,7 @@
     const rows = E.majorMeta(model, cur.id, 18);
     const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
     el.innerHTML =
-      `<div class="major-head">⚡ ${esc(cur.ko)} 메이저 메타 18 <span>픽률×승률 · 원탭</span></div>` +
+      `<div class="major-head">${esc(cur.ko)} 메이저 메타 18 <span>픽률×승률 · 원탭</span></div>` +
       `<div class="major-grid">` + rows.map(r => {
         const b = model.byId[r.id];
         const isUsed = used.has(r.id);
@@ -1117,14 +1115,14 @@
     return state.pool.length > 0 || !!state.tag;
   }
 
-  // 🔄 새로고침 — 바깥 요약 바의 유일한 주얻벽션.
+  // 새로고침 — 바깥 요약 바의 유일한 주얻벽션.
   //   태그가 있으면 11렙 풀을 다시 조회(새로 산·올린 상글 반영),
   //   없으면 데이터(meta.json)를 다시 읽는다. 서비스워커가 있으면 업데이트도 확인한다.
   async function refreshPool() {
     if (state.tag) {
       await loadTag();
       if (!state.tagStatus || state.tagStatusKind === 'err') return;
-      state.tagStatus = '🔄 새로고침 됨 — ' + state.tagStatus;
+      state.tagStatus = '새로고침 됨 — ' + state.tagStatus;
     } else {
       await load();
     }
@@ -1271,6 +1269,17 @@
     ));
   }
 
+  // 단색 SVG 아이콘 — 이모지 대신 쓰는 최소한의 기호. 획은 1.6px 로 통일한다.
+  const ICON = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="M16.3 16.3 21 21"/>',
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M5.4 5.4 18.6 18.6"/>'
+  };
+  function icon(name, size) {
+    const s = size || 18;
+    return `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor"` +
+      ` stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ''}</svg>`;
+  }
+
   // 초상화: 저장소의 assets/portraits/{공식ID}.png 우선, 없으면 공식 CDN 폴백.
   const CDN = 'https://draftlookout.com/assets/brawlers';
   function portrait(b, size) {
@@ -1392,17 +1401,17 @@
     if (isCompact()) return [
       { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
       { sel: ['#fPoolMode'], key: '11렙', title: '내 풀 ↔ 전체 109', desc: '추천 후보를 내 11렙만 / 전체 109종 사이에서 바꿉니다.' },
-      { sel: ['#fTag'], key: '태그', title: '내 풀 · 계정 새로고침', desc: '태그·QR로 11렙 풀을 불러오고, 새로 산·올린 브롤러는 여기서 🔄 새로고침으로 반영합니다.' },
+      { sel: ['#fTag'], key: '태그', title: '내 풀 · 계정 새로고침', desc: '태그·QR로 11렙 풀을 불러오고, 새로 산·올린 브롤러는 여기서 새로고침으로 반영합니다.' },
       { sel: ['#fReset'], key: '새 판', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 1단계로 돌아갑니다.' },
       { sel: ['#fExit'], key: '일반뷰', title: '플로팅 창 전환', desc: '게임 열에 띄우는 초압축 화면을 끄고 넓은 화면으로 봅니다.' },
       { sel: ['#fHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
     ];
     return [
       { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
-      { sel: ['#btnCompact'], key: '⛶', title: '플로팅 창 전환', desc: '게임 열에 띄우는 280~380px 초압축 화면으로 바꿉니다.' },
-      { sel: ['#btnRefreshPool', '#btnLoadTag'], key: '🔄', title: '계정 새로고침 (브롤러 반영)', desc: '내 태그를 다시 조회해 새로 산·업글한 브롤러를 추천에 바로 반영합니다.' },
-      { sel: ['#btnReset'], key: '↺', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 처음부터 다시 시작합니다.' },
-      { sel: ['#btnPoolSettings', '#tagInput'], key: '⚙', title: '내 풀 · 태그 설정', desc: '태그·QR·이달의 무료 만렙·수동 풀 편집을 엽니다.' },
+      { sel: ['#btnCompact'], key: '플로팅', title: '플로팅 창 전환', desc: '게임 열에 띄우는 280~380px 초압축 화면으로 바꿉니다.' },
+      { sel: ['#btnRefreshPool', '#btnLoadTag'], key: '새로고침', title: '계정 새로고침 (브롤러 반영)', desc: '내 태그를 다시 조회해 새로 산·업글한 브롤러를 추천에 바로 반영합니다.' },
+      { sel: ['#btnReset'], key: '새 판', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 처음부터 다시 시작합니다.' },
+      { sel: ['#btnPoolSettings', '#tagInput'], key: '설정', title: '내 풀 · 태그 설정', desc: '태그·QR·이달의 무료 만렙·수동 풀 편집을 엽니다.' },
       { sel: ['#btnHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
     ];
   }

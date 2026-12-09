@@ -1,0 +1,267 @@
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>bsro</h1>
+      <span class="brand-sub">브롤스타즈 경쟁전 밴픽 도우미</span>
+      <span class="badge-season">2026.12</span>
+      <span class="data-version" id="dataVersion"></span>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="ico-btn btn-install" id="btnInstall" title="앱으로 설치" aria-label="앱으로 설치">
+        <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="m8 10.5 4 4 4-4"/><path d="M5 19.5h14"/></svg></span>
+        <span class="ico-label">설치</span>
+      </button>
+      <button type="button" class="ico-btn" id="btnCompact" title="260~380px 플로팅 창용 초압축 레이아웃" aria-label="플로팅 창 전환">
+        <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3.5" width="10" height="17" rx="2.4"/><path d="M10.5 17.5h3"/></svg></span>
+        <span class="ico-label">플로팅</span>
+      </button>
+      <button type="button" class="ico-btn" id="btnReset" title="이번 판 입력 지우기" aria-label="새 판">
+        <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.2A8 8 0 1 1 4 13.8"/><path d="M4 4.5v4.9h4.9"/></svg></span>
+        <span class="ico-label">새 판</span>
+      </button>
+      <button type="button" class="ico-btn" id="btnHelp" title="이 화면 버튼 설명 보기" aria-label="버튼 설명 보기">
+        <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.5 2.2c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="16.9" r="0.7" fill="currentColor" stroke="none"/></svg></span>
+        <span class="ico-label">도움</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 플로팅(팝업) 창 도구막대 + 3단계 스텝. 넓은 화면에서는 숨긴다. -->
+  <div class="fbar">
+    <div class="fhead" id="floatHead">
+      <button class="fbtn grow" type="button" id="fPoolMode" title="전체 109종 ↔ 내 11렙 전환">전체 109</button>
+      <button class="fbtn" type="button" id="fTag" title="태그·QR로 내 11렙 풀 불러오기">태그</button>
+      <button class="fbtn" type="button" id="fReset">새 판</button>
+      <button class="fbtn" type="button" id="fExit" title="넓은 화면 보기로 돌아가기">일반뷰</button>
+      <button class="fbtn" type="button" id="fHelp" title="이 화면 버튼 설명" aria-label="버튼 설명 보기">?</button>
+    </div>
+    <div class="steps" id="stepNav" role="tablist" aria-label="밴픽 단계">
+      <button type="button" class="step-arrow" id="stepPrev" aria-label="이전 단계">◀</button>
+      <div class="step-tabs" id="stepTabs">
+        <button type="button" data-step="1" class="active" title="맵 & 6밴">1 · 맵</button>
+        <button type="button" data-step="2" title="아군 / 상대 픽">2 · 픽</button>
+        <button type="button" data-step="3" title="추천 결과">3 · 추천</button>
+      </div>
+      <button type="button" class="step-arrow" id="stepNext" aria-label="다음 단계">▶</button>
+    </div>
+  </div>
+
+  <!-- 0. 내 풀 — 처음 한 번은 크게(태그·QR), 설정 뒤에는 요약만 -->
+  <section class="card pool-card">
+    <!-- 설정 전 -->
+    <div class="pool-hero" id="poolHero">
+      <div class="hero-eyebrow">내 11렙 풀</div>
+      <div class="hero-title">내가 실제로 쓸 수 있는 픽만 보여 드릴까요?</div>
+      <div class="hero-sub">태그나 QR 스샷 한 장이면 11레벨 풀을 자동으로 맞춥니다. 안 넣어도 전체 109종으로 그대로 동작합니다.</div>
+      <div class="hero-actions">
+        <label class="btn-primary qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">QR 스샷 올리기
+          <input type="file" id="qrFile" accept="image/*" hidden>
+        </label>
+        <button class="btn-ghost" type="button" id="btnQrPaste">클립보드</button>
+        <button class="btn-ghost" type="button" id="btnHeroLater">전체 109종으로 볼게요</button>
+      </div>
+      <div class="hero-tag">
+        <input type="text" id="tagInput" placeholder="플레이어 태그 (# 없이)" autocomplete="off" spellcheck="false" inputmode="latin" aria-label="플레이어 태그">
+        <button class="btn-primary" type="button" id="btnLoadTag">불러오기</button>
+      </div>
+      <div class="pool-status" id="qrStatus"></div>
+      <div class="pool-status" id="poolStatus"></div>
+      <p class="qr-faq"><b>스샷 올리면 친구창 털리나요?</b> 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
+        처리되고 <code>token</code>·스샷은 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐입니다.</p>
+    </div>
+
+    <!-- 설정 후 -->
+    <div class="pool-summary" id="poolSummary">
+      <div class="ps-main">
+        <div class="sec-title">내 풀 <span class="pool-badge all" id="poolBadge">전체</span></div>
+        <div class="pool-line" id="poolLine"></div>
+      </div>
+      <div class="ps-actions">
+        <button class="btn-primary" type="button" id="btnRefreshPool" title="태그를 다시 조회해 새로 산·올린 브롤러를 반영합니다">새로고침</button>
+        <button class="btn-ghost" type="button" id="btnPoolSettings" title="태그·QR·이달의 무료 만렙·수동 풀 편집">설정</button>
+        <button class="btn-ghost pool-close" type="button" id="btnPoolClose">닫기</button>
+      </div>
+    </div>
+
+    <!-- 설정 시트: 기본은 접힘(자동 펼침 금지) -->
+    <div class="pool-panel" id="poolPanel" style="display:none;">
+      <div class="pool-head">
+        <div class="seg" id="poolSeg">
+          <button type="button" data-pool="all" class="active">전체 109종</button>
+          <button type="button" data-pool="mine">내 11렙만</button>
+        </div>
+        <button type="button" class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
+      </div>
+      <div class="panel-grid">
+        <label class="field">플레이어 태그 (# 없이)
+          <input type="text" id="tagInput2" placeholder="예: 2AB3CD4EF" autocomplete="off" spellcheck="false" inputmode="latin">
+        </label>
+        <label class="field">API 주소 (비워 두면 기본값)
+          <input type="text" id="apiBaseInput" placeholder="https://indev.asuscomm.com/bsro-api" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="qr-actions">
+        <label class="btn-reset qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">QR 스샷
+          <input type="file" id="qrFile2" accept="image/*" hidden>
+        </label>
+        <button type="button" class="btn-reset" id="btnQrPaste2">붙여넣기</button>
+        <button type="button" class="btn-reset" id="btnAll11">전부 11렙</button>
+        <button type="button" class="btn-reset" id="btnNone11">전부 해제</button>
+      </div>
+      <div class="pool-status" id="poolStatus2"></div>
+      <div class="pool-grid" id="poolGrid"></div>
+      <div class="free-box">
+        <div class="free-head">이달의 무료 만렙 <span id="freeCount">0/6</span>
+          <span class="free-sub">경쟁전이 매달 6종까지 만렙으로 빌려 줍니다 — 여기 지정하면 내 풀에 없어도 11렙 후보로 들어갑니다.</span>
+        </div>
+        <div class="pool-grid free-grid" id="freeGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="col col-left">
+      <!-- 1-a. 모드 → 맵 -->
+      <section class="group s1 map-card" data-step-panel="1">
+        <div class="sec-head">
+          <h2 class="sec-title">모드 · 맵</h2>
+          <div class="sec-sub">시즌 24개 공식 풀</div>
+        </div>
+        <div class="card">
+          <!-- 선택된 모드 배너: 한 번 고르면 6개 선택지는 이 줄로 줄어들고, 그 아래에 맵 4개가 펼쳐진다. -->
+          <button type="button" class="mode-banner" id="modeBanner" hidden
+                  title="누르면 모드 6개 선택 화면으로 돌아갑니다">
+            <span class="mb-dot"></span>
+            <span class="mb-name" id="modeBannerName"></span>
+            <span class="mb-rule" id="modeBannerRule"></span>
+            <span class="mb-switch">다른 모드</span>
+          </button>
+          <div class="mode-tabs" id="modeTabs"></div>
+          <div class="map-grid" id="mapGrid"></div>
+          <div class="map-info-bar" id="mapInfoBar"></div>
+        </div>
+      </section>
+
+      <!-- 1-b. 밴 — 메이저 메타 원탭 그리드 + TOP 3 -->
+      <section class="group s1 ban-card" data-step-panel="1">
+        <div class="sec-head">
+          <h2 class="sec-title">밴 <span class="sec-count" id="banCount">0/6</span></h2>
+          <div class="sec-sub">초상화 원탭</div>
+        </div>
+        <div class="card">
+          <div class="slots-row" id="banSlots"></div>
+          <div class="ban-guide" id="banGuide">
+            <b>밴할 건 TOP 3 중에서 고르세요.</b> 아래는 자주 밴되는 메타 <b>17종</b>이고,
+            비주류가 밴됐으면 나중에 추천에서 <b>밴됨</b>을 누르면 바로 빠집니다.
+          </div>
+          <div class="major-box" id="banMajor" data-major="ban"></div>
+          <div class="ban-box" id="banBox"></div>
+        </div>
+      </section>
+
+      <!-- 2. 아군 / 상대 픽 -->
+      <section class="group s2 picks-card" data-step-panel="2" data-target="ally">
+        <div class="sec-head">
+          <h2 class="sec-title">아군 · 상대</h2>
+          <div class="sec-sub">초상화 원탭 · 슬롯 눌러 삭제</div>
+        </div>
+        <div class="card">
+          <div class="draft-slot">
+            <div class="slot-head">내 픽 번호 <span>실제 스네이크 1-2-2-1</span></div>
+            <div class="seg slot-seg" id="slotSeg">
+              <button type="button" data-slot="1">1</button>
+              <button type="button" data-slot="2">2</button>
+              <button type="button" data-slot="3">3</button>
+              <button type="button" data-slot="4">4</button>
+              <button type="button" data-slot="5">5</button>
+              <button type="button" data-slot="6">6</button>
+            </div>
+            <div class="slot-hint" id="slotHint"></div>
+          </div>
+          <div class="controls-row">
+            <div class="seg" id="phaseSeg">
+              <button type="button" data-phase="early" class="active">선픽 1~2</button>
+              <button type="button" data-phase="mid">일반 3~4</button>
+              <button type="button" data-phase="late">막픽 5~6</button>
+            </div>
+          </div>
+
+          <div class="seg pick-target" id="pickTargetSeg" role="tablist" aria-label="넣을 팀">
+            <button type="button" data-target="ally" class="active">아군 넣기</button>
+            <button type="button" data-target="enemy">상대 넣기</button>
+          </div>
+
+          <!-- 지금 넣을 차례 — 스네이크 순서대로 아군/상대가 자동으로 바뀐다 -->
+          <div class="turn-line" id="turnLine" role="status" aria-live="polite"></div>
+
+          <div class="draft-group" data-team="ally">
+            <div class="draft-label ally"><span>우리 팀 픽</span><span><span class="expect" id="allyExpect"></span><span id="allyCount">0/2</span></span></div>
+            <div class="slots-row" id="allySlots"></div>
+            <div class="major-box" id="allyMajor" data-major="ally"></div>
+          </div>
+
+          <div class="draft-group" data-team="enemy">
+            <div class="draft-label enemy"><span>상대 팀 픽</span><span><span class="expect" id="enemyExpect"></span><span id="enemyCount">0/3</span></span></div>
+            <div class="slots-row" id="enemySlots"></div>
+            <div class="major-box" id="enemyMajor" data-major="enemy"></div>
+          </div>
+
+          <div class="float-search">
+            <input type="text" id="floatSearch" placeholder="이름 검색 (전체 109종)" autocomplete="off" spellcheck="false" aria-label="브롤러 이름 검색">
+          </div>
+        </div>
+      </section>
+    </div><!-- /col-left -->
+
+    <div class="col col-right">
+      <!-- 3. 최적 픽 -->
+      <section class="group s3 rec-pane" data-step-panel="3">
+        <div class="sec-head">
+          <h2 class="sec-title">최적 픽</h2>
+          <div class="sec-sub" id="recContext">전체 109종</div>
+        </div>
+        <div class="fact-line" id="factLine"></div>
+        <div class="rec-list" id="recList"></div>
+        <div class="trio-box" id="trioBox"></div>
+        <!-- 기어 각주 — 스파·가젯과 달리 기어는 고를 거리가 거의 없다 -->
+        <div class="gear-note" id="gearNote">기어는 높은 확률로 <b>피해 + 보호막</b> 고정이며, 다른 걸 주장하면 취향 차이라 알빠 아님. 애초에 기어까지 다 사놓을 사람은 없잖아요.</div>
+      </section>
+    </div><!-- /col-right -->
+  </div>
+
+  <div class="hint-bar" id="hintBar">
+    <b>플로팅 창으로 쓰기</b> — 안드로이드 크롬에서 <b>설치</b>(또는 메뉴 → 홈 화면에 추가) 후, 최근 앱 목록에서 bsro 아이콘을 길게 눌러 <b>'팝업 화면으로 열기'</b>를 고르면 게임 옆에 작게 띄울 수 있습니다. 폭 380px 이하는 자동으로 초압축으로 바뀝니다.
+  </div>
+</div>
+
+<!-- Brawler Picker Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">브롤러 선택</h2>
+      <button type="button" class="btn-reset" id="btnCloseModal">닫기</button>
+    </div>
+    <input type="text" class="search-input" id="searchInput" placeholder="이름 검색 (예: 미스터P, 에드거, Chuck, Nori...)" aria-label="브롤러 이름 검색">
+    <div class="seg" id="sortSeg" role="tablist" aria-label="정렬">
+      <button type="button" data-sort="reco" class="active">추천순</button>
+      <button type="button" data-sort="korean">가나다</button>
+      <button type="button" data-sort="role">역할군</button>
+    </div>
+    <div class="major-box" id="modalMajor" data-major="pick"></div>
+    <div class="role-filters" id="roleFilters"></div>
+    <div class="brawler-grid" id="brawlerGrid"></div>
+  </div>
+</div>
+
+<div id="loadStatus">데이터 불러오는 중…</div>
+
+<!-- ? 버튼 → 도구막대 버튼 안내. 반투명 레이어에 설명이 붙고 4초 뒤(또는 아무 데나 누르면) 닫힌다. -->
+<div class="helplayer" id="helpLayer" hidden></div>
+
+<script src="vendor/jsQR.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script>window.addEventListener('error',e=>{var s=document.getElementById('loadStatus');if(s){s.textContent='오류: '+e.message;s.classList.add('err');s.style.display='block';}});</script>
+</body>
+</html>

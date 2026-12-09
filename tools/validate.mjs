@@ -69,7 +69,8 @@ if (fs.existsSync(manifestPath)) {
     ok(mf.start_url === './', 'manifest start_url != "./"');
     ok(mf.scope === './', 'manifest scope != "./"');
     ok(mf.display === 'standalone', 'manifest display != standalone');
-    ok(mf.theme_color === '#0f131a' && mf.background_color === '#0f131a', 'manifest 색상 != #0f131a');
+    // 2026-12-10 Apple HIG 개편: 기본 배경이 순수 검정(#000)이다.
+    ok(mf.theme_color === '#000000' && mf.background_color === '#000000', 'manifest 색상 != #000000');
     ok(Array.isArray(mf.icons) && mf.icons.length >= 2, 'manifest icons 부족');
     for (const ic of mf.icons || []) {
       ok(!String(ic.src).startsWith('/'), `manifest 아이콘 절대 경로: ${ic.src}`);
@@ -107,7 +108,7 @@ if (fs.existsSync(path.join(ROOT, 'sw.js'))) {
 // index.html: PWA 연결 + 상대 경로
 const html = read('index.html');
 ok(/rel="manifest" href="manifest\.webmanifest"/.test(html), 'index.html 에 manifest 링크 없음');
-ok(/name="theme-color" content="#0f131a"/.test(html), 'index.html theme-color 없음');
+ok(/name="theme-color" content="#000000"/.test(html), 'index.html theme-color 없음');
 ok(/src="engine\.js"/.test(html) && /src="app\.js"/.test(html), 'index.html 엔진/앱 스크립트 경로 이상');
 ok(/@media \(max-width: 420px\)/.test(html), 'index.html 에 420px 이하(플로팅) 미디어 쿼리 없음');
 ok(!/(href|src)="\/(?!\/)/.test(html.replace(/\/\/bsro-api/g, '')), 'index.html 에 절대 경로 링크가 있음');
@@ -183,7 +184,7 @@ ok(/'\.\/vendor\/jsQR\.js'/.test(swSrc), 'sw.js 프리캐시에 vendor/jsQR.js �
 ok(/id="freeGrid"/.test(html) && /이달의 무료 만렙/.test(html), '이달의 무료 만렙 UI 없음');
 ok(/function monthKey/.test(app) && /function myPoolIds/.test(app) && /function toggleFree/.test(app),
   '무료 만렙(월별 6종) 로직 없음');
-ok(/🎁 무료/.test(app) || /lv free/.test(html), '무료 만렙 배지 없음');
+ok(/class="lv free/.test(app) && /\.lv\.free \{/.test(html), '무료 만렙 배지 없음');
 ok(/state\.free\.length >= 6/.test(app), '무료 만렙 6종 상한 없음');
 // 스파/가젯 세팅을 1·2번 자리로 표기(플로팅 1·2·3순위 전부)
 ok(/function buildSlots/.test(app) && /\$\{slots\.star\}스파/.test(app) && /\$\{slots\.gadget\}가젯/.test(app),
@@ -261,8 +262,10 @@ ok(/function refreshPool/.test(app) && /btnRefreshPool/.test(app), '새로고침
 ok(/id="modeBanner"/.test(html) && /\.mode-banner \{/.test(html), '선택된 모드 배너 없음');
 ok(/state\.modePicker/.test(app) && /modePicker: !localStorage\.getItem\(LS\.map\)/.test(app),
   '모드 선택기 ↔ 배너 전환 로직 없음');
-ok(/body\[data-mode="gem"\]\s*\{ --accent:/.test(html) && /document\.body\.dataset\.mode = state\.mode/.test(app),
-  '모드별 프라이머리 컬러(--accent) 연결 없음');
+// 모드 색은 이제 --accent(주요 동작 파랑)가 아니라 모드 카드의 표시등 --m 이다.
+ok(/body\[data-mode="gem"\]\s*\{ --m:/.test(html) && /\.mode-pill\[data-mode="gem"\]\s*\{ --m:/.test(html) &&
+  /document\.body\.dataset\.mode = state\.mode/.test(app),
+  '모드별 표시등 색(--m) 연결 없음');
 ok(!/var\(--gold\)/.test(html), '강조색이 --accent 가 아니라 --gold 를 직접 씀');
 // 부가 메타 축소 + 핵심 전략 강조
 ok(/\.mi-terrain \{/.test(html) && /\.mi-strategy \{/.test(html) && /\.mi-meta \{/.test(html),
@@ -280,13 +283,19 @@ ok(/function openHelp/.test(app) && /function closeHelp/.test(app) && /HELP_MS =
   '? 버튼 안내 오버레이 구현 없음');
 // 다크 테마 고정(밝은 모드로 뒤집히지 않음) + 저채도 액센트
 ok(!/prefers-color-scheme/.test(html), 'prefers-color-scheme(라이트 뒤집힘) 블록이 남아 있음');
-ok(/color-scheme: dark/.test(html) && /--bg: #0f131a/.test(html) && /--surface: #161c26/.test(html),
-  '다크 슬레이트 기본 테마(#0f131a/#161c26) 아님');
-ok(/--accent: #9486f7/.test(html) && /--accent: #d49b38/.test(html) && /--accent: #e06c75/.test(html),
-  '모드별 저채도 액센트(라벤더·골드·코랄) 아님');
-ok(/--accent-bd/.test(html), '액센트 테두리 톤(--accent-bd) 없음');
+ok(/color-scheme: dark/.test(html) && /--bg: #000000/.test(html) && /--surface-1: #1c1c1e/.test(html) &&
+  /--surface-2: #2c2c2e/.test(html),
+  'iOS 다크 기본 팔레트(#000/#1c1c1e/#2c2c2e) 아님');
+// 여섯 모드가 각자 저채도 표시등 색을 갖는다(라벤더·골드·코랄 …).
+ok(/--m: #bfa8ff/.test(html) && /--m: #e8b04b/.test(html) && /--m: #ff8f85/.test(html),
+  '모드별 표시등 색(라벤더·골드·코랄) 아님');
+// 계층은 테두리가 아니라 명도와 hairline 구분선으로 만든다.
+ok(/--separator: rgba\(255, 255, 255, 0\.09\)/.test(html), 'hairline 구분선 토큰(--separator) 없음');
+ok(!/border: 1px solid var\(--border\)/.test(html) && !/--border:/.test(html),
+  '예전 1px 테두리(--border) 시스템이 남아 있음');
 // 스크롤: body 가 스크롤 컨테이너가 되지 않게(overscroll-behavior 는 html 에만)
-ok(/body \{\s*\/\* clip[\s\S]{0,200}overflow-x: clip;/.test(html) && /overscroll-behavior-y: auto/.test(html),
+ok(/body \{[^}]*overflow-x: clip;[^}]*overscroll-behavior-y: auto;/.test(html) &&
+  !/body \{[^}]*overscroll-behavior-y: none/.test(html),
   'body 스크롤 차단(overscroll-behavior/overflow) 규칙 남아 있음');
 // 기어 각주 — '기어 자유' 표기는 사라지고 맨 아래 작은 각주만
 ok(/id="gearNote"/.test(html) && /피해 \+ 보호막/.test(html) && /알빠 아님/.test(html), '기어 각주 없음');

@@ -135,8 +135,13 @@ ok(/mi-terrain/.test(app) && /E\.terrainInfo\(/.test(app), 'app.js 에 맵 지�
 ok(/mi-strategy/.test(app) && /mi-meta/.test(app), 'app.js 에 핵심 전략/부가 메타 분리 없음');
 // 추가 개편: 추천 카드 밴됨 버튼 · 스네이크 드래프트 · 한글 자모 검색
 ok(/data-rec-ban/.test(app) && /function banFromRec/.test(app), 'app.js 추천 카드에 밴됨 버튼/재계산 없음');
-ok(/id="slotSeg"/.test(html) && /function renderDraftSlot/.test(app) && /const DRAFT = \{/.test(app),
+ok(/id="slotSeg"/.test(html) && /function renderDraftSlot/.test(app) && /const DRAFT = \(\(\) => \{/.test(app),
   '실제 스네이크 드래프트(1-2-2-1) 연동 없음');
+// 스네이크 순서에서 턴을 계산해 "지금 아군/상대 몇 번째"와 선공/후공을 자동으로 보여 준다
+ok(/const DRAFT_ORDER = \['first', 'second', 'second', 'first', 'first', 'second'\]/.test(app) &&
+  /function turnInfo/.test(app) && /id="turnLine"/.test(html),
+  '스네이크 자동 차례(선공/후공·아군/상대 자동 전환) 없음');
+ok(/state\.targetOverride/.test(app), '수동 [아군/상대] 토글 덮어쓰기(자동 차례 복귀) 없음');
 ok(/function decompose/.test(app) && /JONG_PART/.test(app) && /function searchHit/.test(app),
   '한글 자모·겹받침·초성 검색 없음');
 
@@ -268,6 +273,21 @@ ok(/majorMeta\(model, cur\.id, 17\)/.test(app) && /data-mj-search/.test(app) && 
   '메이저 17종 + 17번째(18칸) 검색 타일 없음');
 // 기대 픽 수를 찾으면 자동으로 추천 화면
 ok(/function maybeAutoAdvance/.test(app) && /maybeAutoAdvance\(\)/.test(app), '자동 단계 전환 없음');
+// ? 버튼 — 도구막대 버튼 안내(반투명 콜아웃, 4초 자동 닫힘)
+ok(/id="btnHelp"/.test(html) && /id="fHelp"/.test(html) && /id="helpLayer"/.test(html),
+  '? 버튼·안내 레이어 없음');
+ok(/function openHelp/.test(app) && /function closeHelp/.test(app) && /HELP_MS = 4000/.test(app) && /\.help-panel \{/.test(html),
+  '? 버튼 안내 오버레이 구현 없음');
+// 다크 테마 고정(밝은 모드로 뒤집히지 않음) + 저채도 액센트
+ok(!/prefers-color-scheme/.test(html), 'prefers-color-scheme(라이트 뒤집힘) 블록이 남아 있음');
+ok(/color-scheme: dark/.test(html) && /--bg: #0f131a/.test(html) && /--surface: #161c26/.test(html),
+  '다크 슬레이트 기본 테마(#0f131a/#161c26) 아님');
+ok(/--accent: #9486f7/.test(html) && /--accent: #d49b38/.test(html) && /--accent: #e06c75/.test(html),
+  '모드별 저채도 액센트(라벤더·골드·코랄) 아님');
+ok(/--accent-bd/.test(html), '액센트 테두리 톤(--accent-bd) 없음');
+// 스크롤: body 가 스크롤 컨테이너가 되지 않게(overscroll-behavior 는 html 에만)
+ok(/body \{\s*\/\* clip[\s\S]{0,200}overflow-x: clip;/.test(html) && /overscroll-behavior-y: auto/.test(html),
+  'body 스크롤 차단(overscroll-behavior/overflow) 규칙 남아 있음');
 // 기어 각주 — '기어 자유' 표기는 사라지고 맨 아래 작은 각주만
 ok(/id="gearNote"/.test(html) && /피해 \+ 보호막/.test(html) && /알빠 아님/.test(html), '기어 각주 없음');
 ok(!/기어 자유/.test(html + app + read('README.md')), "'기어 자유' 표기가 남아 있음");

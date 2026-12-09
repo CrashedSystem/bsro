@@ -60,6 +60,9 @@
     modePicker: !localStorage.getItem(LS.map),
     // 플로팅 2단계에서 메이저 원탭 그리드가 꽂히는 팀
     pickTarget: 'ally',
+    // 사용자가 [아군/상대] 토글을 직접 눌러 자동 차례를 덮어쓴 지점('아군수:상대수:번호')
+    // 픽 수가 바뀌면 다시 자동 차례로 돌아간다.
+    targetOverride: '',
     // 대문(히어로)를 보여 줬는지 — 처음 한 번만 크게 보여 준다
     heroDismissed: localStorage.getItem(LS.hero) === '1',
     // 모달 검색창 포커스 여부(포커스 중에는 메이저 메타 그리드를 접어 검색 결과를 위로 올린다)
@@ -228,6 +231,8 @@
   }
   function restoreScroll(sc) {
     if (!sc) return;
+    // 그 사이 사용자가 손으로 굴렸으면 되돌리지 않는다(그게 "스크롤이 안 먹는" 체감의 원인).
+    if (Date.now() - physicalScrollAt < 120) return;
     sc.box.forEach(it => {
       const el = it[0];
       if (!el || !el.isConnected) return;
@@ -393,7 +398,7 @@
     el.innerHTML = model.meta.modes.map(m => {
       const info = E.MODE_RULE[m.id] || {};
       return `<button type="button" class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">` +
-        `<span>${esc(m.name)}</span><span class="mp-rule">${esc(info.rule || '')}</span></button>`;
+        `<span class="mp-name">${esc(m.name)}</span><span class="mp-rule">${esc(info.rule || '')}</span></button>`;
     }).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
@@ -482,16 +487,39 @@
   }
 
   // ── 실제 경쟁전 스네이크 드래프트(1-2-2-1) ───────────────────────────────
-  // 전체 6픽: A1 B1 B2 A2 A3 B3. 내 번호를 고르면 그 전까지 아군·상대가 몇 명 뽑혔는지와
-  // 내 픽의 순서(선픽/일반/막픽)가 정해진다. 마지막 1(6번)은 후공팀 3번째.
-  const DRAFT = {
-    1: { team: '선공팀', nth: 1, allies: 0, enemies: 0, phase: 'early' },
-    2: { team: '후공팀', nth: 1, allies: 0, enemies: 1, phase: 'early' },
-    3: { team: '후공팀', nth: 2, allies: 1, enemies: 1, phase: 'mid' },
-    4: { team: '선공팀', nth: 2, allies: 1, enemies: 2, phase: 'mid' },
-    5: { team: '선공팀', nth: 3, allies: 2, enemies: 2, phase: 'late' },
-    6: { team: '후공팀', nth: 3, allies: 2, enemies: 3, phase: 'late' }
-  };
+  // 전체 6픽 순서: 선공 → 후공 → 후공 → 선공 → 선공 → 후공 (A1 B1 B2 A2 A3 B3).
+  // 내 픽 번호를 고르면 (1) 우리 팀이 선공(선픽)인지 후공인지, (2) 그 전까지 아군·상대가
+  // 몇 명 나왔는지, (3) 지금 넣을 차례가 어느 팀인지가 전부 여기서 계산된다.
+  const DRAFT_ORDER = ['first', 'second', 'second', 'first', 'first', 'second'];
+  const DRAFT = (() => {
+    const t = {};
+    for (let n = 1; n <= 6; n++) {
+      const mine = DRAFT_ORDER[n - 1];
+      const before = DRAFT_ORDER.slice(0, n - 1);
+      t[n] = {
+        mine,                                       // 내 팀: 'first' 선공 | 'second' 후공
+        first: mine === 'first',                    // 우리 팀이 선픽(선공)인가
+        team: mine === 'first' ? '선공' : '후공',
+        nth: before.filter(x => x === mine).length + 1,   // 우리 팀 기준 내가 몇 번째 픽인지
+        allies: before.filter(x => x === mine).length,    // 내 픽 전까지 우리 팀 픽 수
+        enemies: before.filter(x => x !== mine).length,   // 내 픽 전까지 상대 픽 수
+        phase: n <= 2 ? 'early' : n <= 4 ? 'mid' : 'late'
+      };
+    }
+    return t;
+  })();
+
+  // 지금 넣을 차례 — 이미 채운 픽 수가 곧 다음 턴 번호다.
+  // 그 턴의 팀이 내 팀이면 아군, 아니면 상대. (내 번호를 안 골랐으면 선공부터 번갈아)
+  function turnInfo() {
+    const idx = state.allies.length + state.enemies.length;
+    const d = state.slot ? DRAFT[state.slot] : null;
+    const team = DRAFT_ORDER[Math.min(idx, 5)];
+    const target = d ? (team === d.mine ? 'ally' : 'enemy') : (idx % 2 === 0 ? 'ally' : 'enemy');
+    const nth = (target === 'ally' ? state.allies.length : state.enemies.length) + 1;
+    return { idx, team, target, nth, done: idx >= 6, mine: d ? d.mine : null, d };
+  }
+  const turnKey = () => `${state.slot || 0}:${state.allies.length}:${state.enemies.length}`;
 
   function renderDraftSlot() {
     const seg = $('slotSeg');
@@ -501,6 +529,7 @@
       b.classList.toggle('active', state.slot === n);
       b.onclick = () => {
         state.slot = (state.slot === n) ? null : n;
+        state.targetOverride = '';
         if (state.slot) {
           state.phase = DRAFT[n].phase;
           localStorage.setItem(LS.phase, state.phase);
@@ -509,15 +538,39 @@
       };
     });
     const hint = $('slotHint');
+    const line = $('turnLine');
+    const ti = turnInfo();
+    const d = state.slot ? DRAFT[state.slot] : null;
+
+    // 지금 넣을 차례 한 줄 — 초상화만 순서대로 톡톡 눌러도 아군/상대가 맞게 채워진다.
+    if (line) {
+      const mineLabel = d ? (d.first ? '우리 팀 선픽 (선공)' : '상대 팀 선픽 (후공)') : '';
+      let cls = '';
+      let html;
+      if (!d) {
+        html = `내 픽 번호(1~6)를 고르면 차례가 저절로 바뀝니다 · 지금은 <b>${ti.target === 'ally' ? '🟦 아군' : '🟥 상대'} ${ti.nth}번째</b>`;
+      } else if (ti.idx === state.slot - 1) {
+        cls = 'mine';
+        html = `🎯 <b>지금 내 ${state.slot}번 픽 차례</b> · ${mineLabel} — 아래 추천에서 고르세요`;
+      } else if (ti.done) {
+        cls = 'done';
+        html = `양 팀 6픽이 다 찼습니다 · ${mineLabel} · 새 판으로 다시 시작`;
+      } else {
+        cls = ti.target;
+        html = `지금 넣을 차례: <b>${ti.target === 'ally' ? '🟦 아군' : '🟥 상대'} ${ti.nth}번째</b> · ${mineLabel}`;
+      }
+      line.className = 'turn-line ' + cls;
+      line.innerHTML = html;
+    }
+
     if (!hint) return;
-    if (!state.slot) {
+    if (!d) {
       hint.innerHTML = '내 픽 번호를 고르면 그 시점의 아군·상대 인원과 선픽/중반/막픽 가중치가 자동으로 맞춰집니다.';
       return;
     }
-    const d = DRAFT[state.slot];
     const off = state.allies.length !== d.allies || state.enemies.length !== d.enemies;
-    hint.innerHTML = `<b>${state.slot}번 픽</b> — ${d.team} ${d.nth}번째 · 아군 ${d.allies}·상대 ${d.enemies} 보고 뽑기 · ` +
-      `${PHASE_LABEL[d.phase]}` +
+    hint.innerHTML = `<b>${state.slot}번 픽</b> — ${d.first ? '우리 팀 선픽 (선공)' : '상대 팀 선픽 (후공)'} · ` +
+      `${d.team}팀 ${d.nth}번째 · 아군 ${d.allies}·상대 ${d.enemies} 보고 뽑기 · ${PHASE_LABEL[d.phase]}` +
       (off ? ` <span class="warn">(지금 입력: 아군 ${state.allies.length}·상대 ${state.enemies.length})</span>` : '');
   }
 
@@ -587,13 +640,21 @@
   }
 
   // 플로팅 2단계: [🟦 아군 넣기 | 🟥 상대 넣기] — 메이저 원탭 그리드가 어느 팀에 꽂힐지 정한다.
+  // 스네이크 순서(선공→후공→후공→선공→선공→후공)에 따라 **자동으로** 그 팀으로 바뀐다.
+  // 손으로 누르면 그 턴만 덮어쓰고, 픽 수가 바뀌면 다시 자동 차례로 돌아간다.
   function renderPickTarget() {
+    const ti = turnInfo();
+    const key = turnKey();
+    if (state.slot && !ti.done && state.targetOverride !== key) state.pickTarget = ti.target;
     const card = document.querySelector('.picks-card');
     if (card) card.dataset.target = state.pickTarget;
     const seg = $('pickTargetSeg');
     if (seg) seg.querySelectorAll('button').forEach(b => {
-      b.classList.toggle('active', b.dataset.target === state.pickTarget);
-      b.onclick = () => { state.pickTarget = b.dataset.target === 'enemy' ? 'enemy' : 'ally'; renderAll(); };
+      const t = b.dataset.target === 'enemy' ? 'enemy' : 'ally';
+      const isAuto = ti.target === t && state.targetOverride !== key;
+      b.classList.toggle('active', t === state.pickTarget);
+      b.classList.toggle('auto', isAuto);
+      b.onclick = () => { state.pickTarget = t; state.targetOverride = key; renderAll(); };
     });
     const fs = $('floatSearch');
     if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '🔍 상대 브롤러 이름 검색' : '🔍 아군 브롤러 이름 검색';
@@ -1249,7 +1310,12 @@
   let physicalScrollAt = 0;
   // 렌더 뒤 복원 예약을 무효로 만드는 토큰 — 단계 이동처럼 의도적으로 스크롤할 때 올린다.
   let scrollToken = 0;
-  ['wheel', 'touchmove'].forEach(ev => window.addEventListener(ev, () => { physicalScrollAt = Date.now(); }, { passive: true }));
+  // 손으로 굴리기 시작하면 예약된 복원을 **즉시 취소**한다(사용자 스크롤이 앱에 되돌려지지 않게).
+  // 휠·터치 스크롤만 본다 — 탭(pointerdown)까지 보면 버튼을 누를 때마다 복원이 꺼져 화면이 튄다.
+  ['wheel', 'touchmove'].forEach(ev => window.addEventListener(ev, () => {
+    physicalScrollAt = Date.now();
+    scrollToken++;
+  }, { passive: true }));
   function syncViewport() {
     if (vvTimer) return;
     vvTimer = raf(() => {
@@ -1278,6 +1344,7 @@
     document.body.classList.toggle('compact', on);
     document.body.dataset.step = String(state.step);
     if (!on) document.body.classList.remove('pool-sheet');
+    closeHelp();
     const btn = $('btnCompact');
     if (btn) btn.classList.toggle('on', on);
     renderSteps();
@@ -1307,11 +1374,87 @@
     // 키보드가 올라와 있는 동안 단계를 바꾸면 포커스가 날아간다 — 그때는 막는다.
     if (inputFocused()) return;
     state.step = s;
+    closeHelp();
     renderSteps();
     // 단계 카드는 한 장만 보이므로 바뀌면 맨 위부터 읽는 게 맞다. 문서가 짧아졌을 때
     // scrollIntoView 가 엉뚱한 곳까지 굴리지 않도록 직접 0 으로 올린다.
     scrollToken++;
     window.scrollTo(0, 0);
+  }
+
+  // ── ? 버튼 → 도구막대 버튼 안내(반투명 콜아웃) ─────────────────────────────
+  // 처음 보는 사람이 "플로팅이 뭐고 새로고침이 뭐야"를 바로 알 수 있게, ? 를 누르면
+  // 지금 화면에 보이는 도구막대 버튼에 링을 두르고 설명을 반투명 패널로 띄운다.
+  // 4초 뒤 자동으로 닫히고, 화면 아무 데나 누르면 즉시 닫힌다(플로팅·일반뷰 공통).
+  const HELP_MS = 4000;
+  let helpTimer = 0;
+  function helpRowList() {
+    if (isCompact()) return [
+      { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
+      { sel: ['#fPoolMode'], key: '11렙', title: '내 풀 ↔ 전체 109', desc: '추천 후보를 내 11렙만 / 전체 109종 사이에서 바꿉니다.' },
+      { sel: ['#fTag'], key: '태그', title: '내 풀 · 계정 새로고침', desc: '태그·QR로 11렙 풀을 불러오고, 새로 산·올린 브롤러는 여기서 🔄 새로고침으로 반영합니다.' },
+      { sel: ['#fReset'], key: '새 판', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 1단계로 돌아갑니다.' },
+      { sel: ['#fExit'], key: '일반뷰', title: '플로팅 창 전환', desc: '게임 열에 띄우는 초압축 화면을 끄고 넓은 화면으로 봅니다.' },
+      { sel: ['#fHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
+    ];
+    return [
+      { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
+      { sel: ['#btnCompact'], key: '⛶', title: '플로팅 창 전환', desc: '게임 열에 띄우는 280~380px 초압축 화면으로 바꿉니다.' },
+      { sel: ['#btnRefreshPool', '#btnLoadTag'], key: '🔄', title: '계정 새로고침 (브롤러 반영)', desc: '내 태그를 다시 조회해 새로 산·업글한 브롤러를 추천에 바로 반영합니다.' },
+      { sel: ['#btnReset'], key: '↺', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 처음부터 다시 시작합니다.' },
+      { sel: ['#btnPoolSettings', '#tagInput'], key: '⚙', title: '내 풀 · 태그 설정', desc: '태그·QR·이달의 무료 만렙·수동 풀 편집을 엽니다.' },
+      { sel: ['#btnHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
+    ];
+  }
+
+  function closeHelp() {
+    if (helpTimer) { clearTimeout(helpTimer); helpTimer = 0; }
+    const layer = $('helpLayer');
+    if (layer) { layer.hidden = true; layer.innerHTML = ''; }
+    document.body.classList.remove('helping');
+    document.querySelectorAll('.help-target').forEach(el => el.classList.remove('help-target'));
+  }
+
+  function openHelp() {
+    const layer = $('helpLayer');
+    if (!layer) return;
+    closeHelp();
+    const rows = [];
+    helpRowList().forEach(r => {
+      const el = r.sel.map(s => document.querySelector(s)).find(e => {
+        if (!e) return false;
+        const b = e.getBoundingClientRect();
+        return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+      });
+      if (!el) return;                  // 지금 화면에 없는 버튼은 설명도 안 한다
+      el.classList.add('help-target');
+      rows.push({ key: r.key, title: r.title, desc: r.desc });
+    });
+    if (!rows.length) return;
+    const head = isCompact() ? $('floatHead') : document.querySelector('header');
+    const hr = head ? head.getBoundingClientRect() : { bottom: 6 };
+    const panel = document.createElement('div');
+    panel.className = 'help-panel';
+    panel.innerHTML = `<div class="help-head"><span>버튼 안내</span>` +
+      `<span class="help-hint">아무 데나 누르면 닫힘 · ${HELP_MS / 1000}초</span></div>` +
+      rows.map(r => `<div class="help-row"><span class="help-key">${esc(r.key)}</span>` +
+        `<span class="help-txt"><b>${esc(r.title)}</b>${esc(r.desc)}</span></div>`).join('');
+    panel.style.top = Math.max(6, Math.round(hr.bottom + 6)) + 'px';
+    // 화면(보이는 영역) 밖으로 나가지 않게 — 넘치면 패널 안에서 굴린다
+    const vh = Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
+    panel.style.maxHeight = Math.max(160, vh - Math.round(hr.bottom + 6) - 10) + 'px';
+    layer.innerHTML = '';
+    layer.appendChild(panel);
+    layer.hidden = false;
+    layer.onclick = () => closeHelp();
+    document.body.classList.add('helping');
+    helpTimer = setTimeout(closeHelp, HELP_MS);
+  }
+
+  function toggleHelp() {
+    const layer = $('helpLayer');
+    if (layer && !layer.hidden) closeHelp();
+    else openHelp();
   }
 
   // ── PWA ─────────────────────────────────────────────────────────────────
@@ -1360,8 +1503,16 @@
       const a = t && t.closest ? t.closest('a[href="#"]') : null;
       if (a) e.preventDefault();
     }, true);
-    const doReset = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
+    const doReset = () => {
+      state.bans = []; state.allies = []; state.enemies = [];
+      state.targetOverride = '';
+      renderAll();
+    };
     $('btnReset').onclick = doReset;
+
+    // ? 버튼 — 지금 화면 도구막대가 뭐하는 버튼인지 잠깐 보여 준다
+    ['btnHelp', 'fHelp'].forEach(id => { const b = $(id); if (b) b.onclick = () => toggleHelp(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHelp(); });
 
     // ── 플로팅 1줄 도구막대 ──
     const fPool = $('fPoolMode');

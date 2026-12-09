@@ -14,63 +14,89 @@
 <link rel="icon" href="assets/portraits/16000031.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <style>
+  /* 다크 슬레이트 한 가지 테마만 쓴다 — 사용자의 OS 가 라이트 모드여도 하얗게 뒤집히지 않는다.
+     어두운 배경 + 저채도 액센트가 이 도구의 기본값이다(밤에 게임 옆에 두고 봐도 눈이 안 아프게). */
   :root {
+    color-scheme: dark;
     --bg: #0f131a;
-    --surface: #171d27;
-    --surface-2: #1f2735;
-    --border: #2a3446;
-    --text: #f3f6fb;
+    --surface: #161c26;
+    --surface-2: #1d2431;
+    --border: #28303e;
+    --text: #e8edf5;
     --muted: #94a3b8;
-    --gold: #f5b932;
-    --gold-dim: rgba(245, 185, 50, 0.14);
-    --ally: #3b82f6;
-    --ally-dim: rgba(59, 130, 246, 0.16);
-    --enemy: #ef4444;
-    --enemy-dim: rgba(239, 68, 68, 0.16);
-    --ban: #f97316;
-    --ban-dim: rgba(249, 115, 22, 0.16);
-    --good: #22c55e;
-    --good-dim: rgba(34, 197, 94, 0.15);
+    --ally: #6f9fe0;
+    --ally-dim: rgba(111, 159, 224, 0.12);
+    --enemy: #d9636b;
+    --enemy-dim: rgba(217, 99, 107, 0.12);
+    --ban: #cf8a55;
+    --ban-dim: rgba(207, 138, 85, 0.12);
+    --good: #63bf8f;
+    --good-dim: rgba(99, 191, 143, 0.12);
     --radius: 14px;
-    /* 모드별 프라이머리 컬러 — body[data-mode] 가 바꾼다(젬 그랩=보라 … 녹아웃=앰버).
-       화면 강조색은 전부 --accent 하나만 본다. */
-    --accent: #f5b932;
-    --accent-dim: rgba(245, 185, 50, 0.14);
+    /* Apple HIG: 한 가지 시스템 서체 + 명확한 위계. Jua·Barlow 같은 외부 서체는 실제로
+       로드되지 않아 조용히 대체되고 있었다 — 지워서 얻는 이득 없이 폴백만 흔들었다. */
+    --font: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+    /* 모션: 시트·모달은 0.3초, 그 외 마이크로 인터랙션은 0.15초 (Apple HIG motion) */
+    --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+    --dur-sheet: 0.3s;
+    --dur-fast: 0.15s;
+    /* 모드별 프라이머리 컬러 — body[data-mode] 가 바꾼다(젬 그랩=라벤더 … 녹아웃=앰버).
+       화면 강조색은 전부 --accent 하나만 본다. 다크 배경 위에서 눈이 부시지 않는 톤으로
+       눌러 두고, 틴트(0.10)·테두리(0.28)도 같이 은은하게 맞춘다. */
+    --accent: #c9a558;
+    --accent-dim: rgba(201, 165, 88, 0.10);
+    --accent-bd: rgba(201, 165, 88, 0.28);
   }
 
   /* 모드별 프라이머리 컬러 */
-  body[data-mode="gem"]     { --accent: #a78bfa; --accent-dim: rgba(167, 139, 250, 0.18); }  /* 보라 */
-  body[data-mode="heist"]   { --accent: #f5b932; --accent-dim: rgba(245, 185, 50, 0.16); }   /* 금·주황 */
-  body[data-mode="bounty"]  { --accent: #22d3ee; --accent-dim: rgba(34, 211, 238, 0.16); }   /* 청록 */
-  body[data-mode="ball"]    { --accent: #38bdf8; --accent-dim: rgba(56, 189, 248, 0.16); }   /* 하늘 */
-  body[data-mode="hotzone"] { --accent: #f87171; --accent-dim: rgba(248, 113, 113, 0.16); }  /* 빨강 */
-  body[data-mode="ko"]      { --accent: #fbbf24; --accent-dim: rgba(251, 191, 36, 0.16); }   /* 앰버 */
-
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #f1f4f9;
-      --surface: #ffffff;
-      --surface-2: #e8edf5;
-      --border: #d5deeb;
-      --text: #111827;
-      --muted: #64748b;
-      --gold: #d97706;
-      --gold-dim: rgba(217, 119, 6, 0.12);
-      --ally: #2563eb;
-      --ally-dim: rgba(37, 99, 235, 0.11);
-      --enemy: #dc2626;
-      --enemy-dim: rgba(220, 38, 38, 0.11);
-      --ban: #ea580c;
-      --ban-dim: rgba(234, 88, 12, 0.11);
-      --good: #16a34a;
-      --good-dim: rgba(22, 163, 74, 0.12);
-    }
-  }
+  body[data-mode="gem"]     { --accent: #9486f7; --accent-dim: rgba(148, 134, 247, 0.10); --accent-bd: rgba(148, 134, 247, 0.28); }  /* 라벤더 */
+  body[data-mode="heist"]   { --accent: #d49b38; --accent-dim: rgba(212, 155, 56, 0.10); --accent-bd: rgba(212, 155, 56, 0.28); }   /* 차분한 골드 */
+  body[data-mode="bounty"]  { --accent: #38bdf8; --accent-dim: rgba(56, 189, 248, 0.10); --accent-bd: rgba(56, 189, 248, 0.28); }   /* 스카이 */
+  body[data-mode="ball"]    { --accent: #34d399; --accent-dim: rgba(52, 211, 153, 0.10); --accent-bd: rgba(52, 211, 153, 0.28); }   /* 민트 */
+  body[data-mode="hotzone"] { --accent: #e06c75; --accent-dim: rgba(224, 108, 117, 0.10); --accent-bd: rgba(224, 108, 117, 0.28); }  /* 차분한 코랄 */
+  body[data-mode="ko"]      { --accent: #e5a93c; --accent-dim: rgba(229, 169, 60, 0.10); --accent-bd: rgba(229, 169, 60, 0.28); }   /* 앰버 */
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  /* ── 접근성·모션 (Apple HIG) ───────────────────────────────────────────────
+     · 글자 대비: 본문 15.8:1 · 보조 6.7:1 · 모드 액센트 4.8~8.9:1 (전부 4.5:1 이상)
+     · 터치 타겟: 손가락 기기는 최소 28×28 (플로팅은 밀도 때문에 26), 권장은 44
+     · 모션은 선택 가능해야 하고(prefers-reduced-motion), 초점은 항상 보여야 한다
+     · 대비 증가(prefers-contrast)를 켜면 테두리·보조글자를 한 단계 올린다 */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  ::selection { background: var(--accent-dim); color: var(--text); }
+  html { scrollbar-color: #2c3648 transparent; scrollbar-width: thin; }
+  @keyframes bsro-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes bsro-sheet-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root { --border: #3a455a; --muted: #b9c5d6; }
+  }
+  @media (pointer: coarse) {
+    .ico-btn { min-height: 30px; min-width: 30px; justify-content: center; }
+    .fbtn { min-height: 26px; min-width: 26px; }
+    .seg button { min-height: 26px; }
+    .slot-chip { min-height: 26px; }
+    .btn-primary, .btn-ghost, .btn-reset { min-height: 32px; }
+  }
   /* --vvh / --vv-top: 지금 "보이는 영역"의 높이와 위쪽 오프셋. app.js 의 syncViewport() 가
      visualViewport 로 채운다. 소프트웨어 키보드가 올라와도 모달·시트가 그 안에 들어온다. */
   :root { --vvh: 100dvh; --vv-top: 0px; }
+  /* 스크롤은 **언제나 살아 있어야 한다**.
+     예전엔 body 에 overscroll-behavior-y: none 을 달아 두었는데, overflow-x: hidden 때문에 body 가
+     자기 스크롤 박스가 되면서(none 은 체이닝을 끊는다) 휠·터치가 페이지로 전혀 넘어가지 않았다.
+     당겨서 새로고침만 html 에서 막고, body 는 clip(스크롤 박스를 만들지 않음) 으로 가로 넘침만 자른다. */
+  html {
+    overscroll-behavior-y: none;
+    overflow-x: hidden;
+    touch-action: pan-y;
+  }
   html, body {
     margin: 0;
     padding: 0;
@@ -78,11 +104,17 @@
     max-width: 100vw;
     background: var(--bg);
     color: var(--text);
-    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font);
+    font-size: 14.5px;
     line-height: 1.45;
-    overflow-x: hidden;
-    /* 당겨서 새로고침·바운스로 게임 화면이 흔들리지 않게 */
-    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    /* clip: 세로 스크롤은 루트(html)가 그대로 가진다 — body 가 스크롤 컨테이너가 되지 않는다 */
+    overflow-x: clip;
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .wrap {
@@ -90,7 +122,7 @@
     max-width: 1080px;
     margin: 0 auto;
     padding: 12px 12px calc(28px + env(safe-area-inset-bottom));
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   header {
@@ -114,20 +146,21 @@
     background: var(--accent-dim);
     color: var(--accent);
     border: 1px solid rgba(245, 185, 50, 0.35);
-    font-family: "Barlow Condensed", Pretendard, sans-serif;
+    font-family: var(--font); font-variant-numeric: tabular-nums;
     font-weight: 700;
     font-size: 11px;
     padding: 2px 7px;
     border-radius: 999px;
     white-space: nowrap;
     flex-shrink: 0;
+    border-color: var(--accent-bd);
   }
 
   h1 {
     margin: 0;
-    font-family: Jua, Pretendard, sans-serif;
+    font-family: var(--font);
     font-size: 18px;
-    font-weight: 400;
+    font-weight: 700;
     letter-spacing: -0.02em;
     white-space: nowrap;
     overflow: hidden;
@@ -164,7 +197,7 @@
   }
   .btn-reset:active { transform: scale(0.97); }
   .btn-reset.on { background: var(--accent); color: #111; border-color: var(--accent); }
-  .btn-install { display: none; background: var(--accent-dim); color: var(--accent); border-color: rgba(245,185,50,.5); }
+  .btn-install { display: none; background: var(--accent-dim); color: var(--accent); border-color: var(--accent-bd); }
   .btn-install.show { display: inline-block; }
 
   .layout {
@@ -204,9 +237,9 @@
     margin-bottom: 10px;
   }
   .sec-title {
-    font-family: Jua, Pretendard, sans-serif;
+    font-family: var(--font);
     font-size: 16px;
-    font-weight: 400;
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -217,7 +250,7 @@
     color: var(--muted);
     text-align: right;
   }
-  .sec-count { font-family: "Barlow Condensed", sans-serif; font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 3px; }
+  .sec-count { font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 3px; }
 
   /* ── 내 풀 ─────────────────────────────────────────────────────────── */
   .pool-card { margin-bottom: 14px; }
@@ -226,7 +259,7 @@
   .pool-hero.hidden, .pool-summary.hidden { display: none; }
   .pool-hero { display: flex; flex-direction: column; gap: 8px; }
   .pool-hero .hero-eyebrow { font-size: 11.5px; font-weight: 800; color: var(--accent); letter-spacing: -0.01em; }
-  .pool-hero .hero-title { font-family: Jua, Pretendard, sans-serif; font-size: 20px; line-height: 1.25; }
+  .pool-hero .hero-title { font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.25; }
   .pool-hero .hero-sub { font-size: 12px; color: var(--muted); line-height: 1.5; }
   .pool-hero .hero-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .pool-hero .hero-tag { display: flex; gap: 6px; }
@@ -263,7 +296,7 @@
   /* 밴 코너 한 줄 가이드 */
   .ban-guide {
     font-size: 11.5px; line-height: 1.45; color: var(--text);
-    background: var(--ban-dim); border: 1px solid rgba(249, 115, 22, 0.35);
+    background: var(--ban-dim); border: 1px solid color-mix(in srgb, var(--ban) 34%, var(--border));
     border-radius: 9px; padding: 7px 9px; margin-bottom: 8px;
   }
   .ban-guide b { color: var(--ban); }
@@ -274,7 +307,7 @@
 
   .pool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .pool-badge {
-    background: var(--good-dim); color: var(--good); border: 1px solid rgba(34,197,94,.35);
+    background: var(--good-dim); color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 34%, var(--border));
     font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
   }
   .pool-badge.all { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
@@ -295,7 +328,8 @@
   .pool-status.err { color: var(--ban); }
   .pool-grid {
     display: flex; flex-wrap: wrap; gap: 4px; max-height: 40vh; overflow-y: auto;
-    padding: 2px; -webkit-overflow-scrolling: touch;
+    padding: 2px; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    overscroll-behavior-y: contain;
   }
   .pool-chip {
     font-size: 11px; padding: 3px 7px; border-radius: 7px; cursor: pointer;
@@ -307,7 +341,7 @@
   .free-head { font-size: 11.5px; font-weight: 800; color: var(--accent); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
   .free-head .free-sub { font-weight: 400; color: var(--muted); font-size: 10.5px; }
   .free-grid { max-height: 28vh; }
-  .free-chip { border-color: rgba(245, 185, 50, 0.35); }
+  .free-chip { border-color: var(--border); }
   .free-chip.on { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
   .lv.free { background: var(--accent-dim); color: var(--accent); margin-left: 3px; }
 
@@ -325,7 +359,7 @@
   .mode-pill {
     --m: var(--accent); --m-dim: var(--accent-dim);
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    border: 1.5px solid color-mix(in srgb, var(--m) 38%, var(--border));
+    border: 1.5px solid color-mix(in srgb, var(--m) 30%, var(--border));
     background: var(--m-dim);
     color: var(--text);
     border-radius: 12px;
@@ -336,16 +370,18 @@
   }
   .mode-pill .mp-rule { font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.25; }
   .mode-pill.active {
-    border-color: var(--m); background: var(--m); color: #10131a;
-    box-shadow: 0 6px 18px -10px var(--m);
+    border-color: var(--m); color: var(--text);
+    background: color-mix(in srgb, var(--m) 16%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 30%, transparent);
   }
-  .mode-pill.active .mp-rule { color: rgba(16, 19, 26, 0.72); }
-  .mode-pill[data-mode="gem"]     { --m: #a78bfa; --m-dim: rgba(167, 139, 250, 0.14); }
-  .mode-pill[data-mode="heist"]   { --m: #f5b932; --m-dim: rgba(245, 185, 50, 0.13); }
-  .mode-pill[data-mode="bounty"]  { --m: #22d3ee; --m-dim: rgba(34, 211, 238, 0.13); }
-  .mode-pill[data-mode="ball"]    { --m: #38bdf8; --m-dim: rgba(56, 189, 248, 0.13); }
-  .mode-pill[data-mode="hotzone"] { --m: #f87171; --m-dim: rgba(248, 113, 113, 0.13); }
-  .mode-pill[data-mode="ko"]      { --m: #fbbf24; --m-dim: rgba(251, 191, 36, 0.13); }
+  .mode-pill.active .mp-name { color: var(--m); }
+  .mode-pill.active .mp-rule { color: var(--muted); }
+  .mode-pill[data-mode="gem"]     { --m: #9486f7; --m-dim: rgba(148, 134, 247, 0.10); }
+  .mode-pill[data-mode="heist"]   { --m: #d49b38; --m-dim: rgba(212, 155, 56, 0.10); }
+  .mode-pill[data-mode="bounty"]  { --m: #38bdf8; --m-dim: rgba(56, 189, 248, 0.10); }
+  .mode-pill[data-mode="ball"]    { --m: #34d399; --m-dim: rgba(52, 211, 153, 0.10); }
+  .mode-pill[data-mode="hotzone"] { --m: #e06c75; --m-dim: rgba(224, 108, 117, 0.10); }
+  .mode-pill[data-mode="ko"]      { --m: #e5a93c; --m-dim: rgba(229, 169, 60, 0.10); }
 
   /* 선택된 모드 배너 = 모드 선택기로 돌아가는 버튼 */
   .mode-banner {
@@ -427,7 +463,7 @@
     border-radius: 7px;
     cursor: pointer;
   }
-  .seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .seg button.active { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
 
   /* Draft Slots */
   .draft-group { margin-bottom: 12px; }
@@ -500,7 +536,7 @@
   .rec-name-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .rec-rank {
     width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
-    font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 14px;
+    font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 800; font-size: 14px;
     background: var(--surface); color: var(--muted); flex-shrink: 0;
   }
   .rec-card.top1 .rec-rank { background: var(--accent); color: #111; }
@@ -511,7 +547,7 @@
     background: var(--surface); color: var(--muted); font-weight: 600; white-space: nowrap;
   }
   .rec-score {
-    font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700;
+    font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700;
     color: var(--good); white-space: nowrap; flex: 0 0 auto;
   }
   .rec-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
@@ -547,6 +583,19 @@
   .slot-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
   .slot-hint b { color: var(--accent); }
   .slot-hint .warn { color: var(--ban); }
+
+  /* 지금 넣을 차례 — 스네이크 순서(선공→후공→후공→선공→선공→후공)대로 자동으로 바뀌는 한 줄 */
+  .turn-line {
+    margin: 0 0 8px; padding: 6px 10px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12px; line-height: 1.4; color: var(--muted);
+  }
+  .turn-line b { color: var(--text); }
+  .turn-line.ally { background: var(--ally-dim); border-color: color-mix(in srgb, var(--ally) 32%, var(--border)); color: var(--text); }
+  .turn-line.enemy { background: var(--enemy-dim); border-color: color-mix(in srgb, var(--enemy) 32%, var(--border)); color: var(--text); }
+  .turn-line.mine { background: var(--accent-dim); border-color: var(--accent-bd); color: var(--text); }
+  .turn-line.mine b { color: var(--accent); }
+  .turn-line.done { opacity: 0.75; }
   .draft-label .expect { font-size: 10px; color: var(--muted); font-weight: 600; margin-right: 5px; }
 
   /* ── 메이저 메타 원탭 그리드 ─────────────────────────────────────────── */
@@ -597,7 +646,7 @@
     font-size: 11px; font-weight: 700; padding: 5px 2px; border-radius: 7px; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .step-tabs button.active { background: var(--accent); color: #111; }
+  .step-tabs button.active { background: var(--accent-dim); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-bd); }
   .step-arrow {
     flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
@@ -627,11 +676,12 @@
      layout viewport 에 붙어 있어서, 모달 아래쪽이 키보드 뒤로 사라진다. */
   .modal-backdrop {
     position: fixed; left: 0; right: 0; top: var(--vv-top); height: var(--vvh);
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(4, 6, 10, 0.68);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
-    overscroll-behavior: contain;
+    overscroll-behavior: contain; touch-action: pan-y;
   }
-  .modal-backdrop.open { display: flex; }
+  .modal-backdrop.open { display: flex; animation: bsro-fade 0.22s var(--ease-sheet); }
+  .modal-backdrop.open .modal { animation: bsro-sheet-in var(--dur-sheet) var(--ease-sheet); }
   @media (min-width: 640px) { .modal-backdrop.open { align-items: center; } }
   .modal {
     width: 100%; max-width: 560px; max-height: calc(var(--vvh) - 8px);
@@ -656,7 +706,7 @@
   /* 모달 안에서 줄어드는 건 결과 목록 하나뿐이어야 한다 — 머리말·검색창·칩이
      눌려 찌그러지면 키보드 위에서 반쯤 잘린 칩이 보인다. */
   .modal-head, .search-input, #sortSeg, .role-filters, #modalMajor { flex: 0 0 auto; }
-  .modal-head h2 { margin: 0; font-family: Jua, Pretendard, sans-serif; font-size: 17px; font-weight: 400; }
+  .modal-head h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; }
   .search-input {
     width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
     background: var(--surface-2); color: var(--text); font-size: 14px; margin-bottom: 8px; outline: none;
@@ -677,7 +727,7 @@
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
     overflow-y: auto; padding-right: 2px; -webkit-overflow-scrolling: touch;
     /* 남는 높이를 목록이 가져간다 — 키보드가 올라와도 0px 로 찌그러지지 않게 */
-    flex: 1 1 auto; min-height: 0; overscroll-behavior: contain;
+    flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; touch-action: pan-y;
   }
   @media (min-width: 480px) { .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .b-item {
@@ -713,7 +763,7 @@
     border-radius: 6px; font-size: 10px; font-weight: 700; line-height: 1;
     padding: 2px 6px; height: 20px; white-space: nowrap; cursor: pointer; flex: 0 0 auto;
   }
-  .fbtn.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  .fbtn.on { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-bd); }
   .fbtn.grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pick-target { display: none; }
   .float-search { display: none; }
@@ -723,7 +773,7 @@
   .qr-btn { display: inline-block; position: relative; }
   .qr-faq {
     margin: 8px 0 0; padding: 7px 9px; border-radius: 9px;
-    background: var(--good-dim); border: 1px solid rgba(34, 197, 94, 0.35);
+    background: var(--good-dim); border: 1px solid color-mix(in srgb, var(--good) 32%, var(--border));
     font-size: 11px; line-height: 1.45; color: var(--text);
   }
   .qr-faq b { color: var(--good); }
@@ -755,8 +805,14 @@
     display: block; position: fixed; left: 0; right: 0; z-index: 60;
     top: var(--vv-top); bottom: auto; max-height: var(--vvh);
     overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 8px;
-    border-radius: 0 0 14px 14px; border-color: var(--accent);
+    border-radius: 0 0 14px 14px; border-color: var(--accent-bd);
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+    animation: bsro-sheet-in var(--dur-sheet) var(--ease-sheet);
+  }
+  /* 시트 손잡이(grabber) — 아래에서 올라온 시트임을 알리고 스와이프로 닫힌다는 신호 */
+  body.compact.pool-sheet .pool-card::before {
+    content: ''; display: block; width: 36px; height: 4px; border-radius: 2px;
+    background: var(--border); margin: -2px auto 6px;
   }
   /* 시트는 보이는 영역 위쪽부터 채운다(아래에서만 올리면 키보드에 가린다) */
   body.kb-open.compact.pool-sheet .pool-card { height: var(--vvh); }
@@ -801,10 +857,10 @@
   body.compact .map-btn { padding: 2px 5px; border-radius: 5px; min-width: 0; }
   body.compact .map-name { font-size: 10.5px; margin: 0; }
   body.compact .map-en { display: none; }
-  body.compact .map-terr { font-size: 8px; margin-top: 0; }
+  body.compact .map-terr { font-size: 9px; margin-top: 0; }
   body.compact .map-info-bar { margin-top: 2px; padding: 1px 4px; font-size: 9px; border-radius: 5px; gap: 0; }
   body.compact .mi-terrain { font-size: 9px; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  body.compact .mi-strategy { font-size: 8.5px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.compact .mi-strategy { font-size: 9.5px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   body.compact .mi-meta,
   body.compact .mi-why,
   body.compact .ban-guide { display: none; }
@@ -828,7 +884,7 @@
   body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
   body.compact .mj { padding: 1px 0; border-radius: 5px; gap: 0; }
   body.compact .mj .pt { width: 27px !important; height: 27px !important; }
-  body.compact .mj .mj-n { font-size: 9.5px; line-height: 1.15; }
+  body.compact .mj .mj-n { font-size: 10px; line-height: 1.15; }
   body.compact .mj .mj-w { display: none; }
 
   /* 밴 TOP 3 — 한 줄 18px */
@@ -852,6 +908,7 @@
   body.compact .seg button { padding: 1px 4px; font-size: 9.5px; border-radius: 4px; }
   body.compact .draft-group { margin-bottom: 2px; }
   body.compact .pick-target { display: flex; margin-bottom: 2px; }
+  body.compact .turn-line { margin-bottom: 2px; padding: 3px 6px; font-size: 10px; border-radius: 6px; }
   body.compact .pick-target button { flex: 1 1 0; }
   body.compact .picks-card[data-target="ally"] .draft-group[data-team="enemy"],
   body.compact .picks-card[data-target="enemy"] .draft-group[data-team="ally"] { display: none; }
@@ -876,18 +933,18 @@
   body.compact #recList .rec-card.top1 .rec-rank { width: 17px; height: 17px; font-size: 11px; }
   body.compact .rec-name { font-size: 12px; }
   body.compact #recList .rec-card.top1 .rec-name { font-size: 14px; }
-  body.compact .lv { font-size: 8px; padding: 0 3px; margin-left: 2px; }
+  body.compact .lv { font-size: 9px; padding: 0 3px; margin-left: 2px; }
   body.compact .rec-role { display: none; }
   /* 추천도(정렬 기준) 와 맵 실측 승률을 둘 다 작게 — 순서가 튀지 않게 */
   body.compact .rec-score {
-    display: inline; font-family: "Barlow Condensed", sans-serif;
+    display: inline; font-family: var(--font); font-variant-numeric: tabular-nums;
     font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap;
   }
   body.compact .rec-score .rs-lbl {
     display: inline; font-family: Pretendard, sans-serif; font-size: 8px; font-weight: 700; color: var(--muted);
   }
   body.compact .rec-wr {
-    display: inline; font-family: "Barlow Condensed", sans-serif;
+    display: inline; font-family: var(--font); font-variant-numeric: tabular-nums;
     font-size: 9.5px; font-weight: 700; color: var(--muted); white-space: nowrap;
   }
   body.compact .rec-actions { gap: 3px; }
@@ -914,7 +971,7 @@
   body.compact .playstyle-box .ps-title { display: none; }
   body.compact .trio-box,
   body.compact .hint-bar { display: none; }
-  body.compact .gear-note { margin-top: 3px; font-size: 8px; line-height: 1.3; }
+  body.compact .gear-note { margin-top: 3px; font-size: 9px; line-height: 1.3; }
 
   /* 브롤러 선택 모달 — 역할 칩은 절대 잘리지 않게 줄바꿈, 정렬 세그 1줄 */
   body.compact .modal { max-height: calc(var(--vvh) - 6px); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
@@ -937,6 +994,54 @@
 
   /* 폭 420px 이하(플로팅 자동 모드)에서 app.js 가 body.compact 를 붙이기 전
      한순간의 레이아웃이 튀지 않게 하는 최소 규칙 — 밀도는 위 body.compact 규칙이 담당한다. */
+  /* ── ? 버튼 안내(콜아웃) ─────────────────────────────────────────────
+     도구막대 버튼이 뭘 하는지 처음 보는 사람이 바로 알 수 있게, ? 를 누르면
+     반투명 레이어 위에 각 버튼 설명이 붙는다. 4초 뒤 자동으로 닫히고
+     화면 아무 데나 누르면 즉시 닫힌다(플로팅·일반뷰 공통). */
+  .helplayer { position: fixed; inset: 0; z-index: 90; background: rgba(6, 9, 14, 0.55); animation: bsro-fade 0.15s ease-out; }
+  .helplayer[hidden] { display: none; }
+  .help-panel {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: min(360px, calc(100vw - 14px)); max-height: calc(var(--vvh) - 16px);
+    overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    padding: 7px 10px 8px; border-radius: 12px;
+    background: rgba(22, 28, 38, 0.94); border: 1px solid var(--accent-bd);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px);
+    animation: bsro-sheet-in 0.18s var(--ease-sheet);
+  }
+  .help-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: -0.01em;
+  }
+  /* 도구막대 쪽을 가리키는 작은 꼬리(콜아웃) */
+  .help-panel::before {
+    content: ''; position: absolute; top: -5px; left: 50%; margin-left: -5px;
+    width: 9px; height: 9px; transform: rotate(45deg);
+    background: rgba(22, 28, 38, 0.94); border-left: 1px solid var(--accent-bd);
+    border-top: 1px solid var(--accent-bd);
+  }
+  .help-head > span:first-child { white-space: nowrap; }
+  .help-head .help-hint { color: var(--muted); font-weight: 600; font-size: 10px; white-space: nowrap; }
+  .help-row { display: flex; gap: 7px; align-items: flex-start; padding: 4px 0 0; margin-top: 4px; border-top: 1px solid var(--border); }
+  .help-row:first-of-type { border-top: 0; }
+  .help-key {
+    flex: 0 0 auto; height: 19px; padding: 0 5px; border-radius: 6px;
+    border: 1px solid var(--accent-bd); background: var(--accent-dim); color: var(--accent);
+    font-size: 10px; font-weight: 800; line-height: 1; display: inline-flex; align-items: center;
+  }
+  .help-txt { min-width: 0; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
+  .help-txt b { display: block; font-size: 11.5px; color: var(--text); }
+  /* 지금 설명 중인 버튼에 얇은 링을 둘러 어느 버튼인지 보이게 한다 */
+  body.helping .help-target { outline: 2px solid var(--accent-bd); outline-offset: 2px; border-radius: 8px; }
+  /* 280px 창: 같은 안내를 더 촘촘하게 — 글자를 키우는 대신 여백을 줄인다 */
+  @media (max-width: 420px) {
+    .help-panel { padding: 6px 8px 7px; }
+    .help-head { font-size: 11px; }
+    .help-txt { font-size: 10px; }
+    .help-txt b { font-size: 10.5px; }
+    .help-row { gap: 6px; padding-top: 3px; margin-top: 3px; }
+  }
+
   @media (max-width: 420px) {
     .wrap { padding: 4px; max-width: 100%; }
     header { margin-bottom: 4px; gap: 4px; }
@@ -958,6 +1063,7 @@
       <button type="button" class="ico-btn btn-install" id="btnInstall" title="앱으로 설치"><span class="ico">⤓</span><span class="ico-label">설치</span></button>
       <button type="button" class="ico-btn" id="btnCompact" title="260~380px 플로팅 창용 초압축 레이아웃"><span class="ico">⛶</span><span class="ico-label">플로팅</span></button>
       <button type="button" class="ico-btn" id="btnReset" title="이번 판 입력 지우기"><span class="ico">↺</span><span class="ico-label">새 판</span></button>
+      <button type="button" class="ico-btn" id="btnHelp" title="이 화면 버튼 설명 보기" aria-label="버튼 설명 보기"><span class="ico">?</span><span class="ico-label">도움</span></button>
     </div>
   </header>
 
@@ -967,6 +1073,7 @@
     <button class="fbtn" type="button" id="fTag" title="태그·QR로 내 11렙 풀 불러오기">태그</button>
     <button class="fbtn" type="button" id="fReset">새 판</button>
     <button class="fbtn" type="button" id="fExit" title="넓은 화면 보기로 돌아가기">일반뷰</button>
+    <button class="fbtn" type="button" id="fHelp" title="이 화면 버튼 설명" aria-label="버튼 설명 보기">?</button>
   </div>
 
   <!-- 0. 내 풀 — 처음 한 번은 크게(태그·QR), 설정 뒤에는 요약 바만 -->
@@ -1120,6 +1227,9 @@
           <button type="button" data-target="enemy">🟥 상대 넣기</button>
         </div>
 
+        <!-- 지금 넣을 차례 — 스네이크 순서대로 아군/상대가 자동으로 바뀌린다 -->
+        <div class="turn-line" id="turnLine" role="status" aria-live="polite"></div>
+
         <div class="draft-group" data-team="ally">
           <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span><span class="expect" id="allyExpect"></span><span id="allyCount">0/2</span></span></div>
           <div class="slots-row" id="allySlots"></div>
@@ -1179,6 +1289,9 @@
 </div>
 
 <div id="loadStatus">데이터 불러오는 중…</div>
+
+<!-- ? 버튼 → 도구막대 버튼 안내. 반투명 레이어에 설명이 붙고 4초 뒤(또는 아무 데나 누르면) 닫힌다. -->
+<div class="helplayer" id="helpLayer" hidden></div>
 
 <script src="vendor/jsQR.js"></script>
 <script src="engine.js"></script>

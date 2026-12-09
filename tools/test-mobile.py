@@ -76,6 +76,106 @@ def scroll_bottom(page):
     page.wait_for_timeout(120)
 
 
+def swipe(page, x, y0, y1, steps=12):
+    """진짜 손가락 드래그(CDP 터치) — window.scrollTo 가 아니라 사용자 입력으로 굴린다."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart',
+             'touchPoints': [{'x': x, 'y': y0, 'radiusX': 5, 'radiusY': 5, 'force': 1}]})
+    for i in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove',
+                 'touchPoints': [{'x': x, 'y': y0 + (y1 - y0) * i / steps,
+                                  'radiusX': 5, 'radiusY': 5, 'force': 1}]})
+        page.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    page.wait_for_timeout(320)
+    cdp.detach()
+
+
+def run_scroll(browser, tag, width, height, query='', mobile=True):
+    """사용자 입력(휠 · 터치 드래그)으로 스크롤이 실제로 먹는지 — 1·2·3단계 전부.
+
+    예전에는 body 의 overscroll-behavior-y: none + overflow-x: hidden 때문에 body 가 스크롤
+    컨테이너가 되면서 휠·터치가 페이지로 넘어가지 않아 "스크롤이 안 먹었다".
+    """
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=mobile, has_touch=mobile, device_scale_factor=2)
+    page = ctx.new_page()
+    page.goto(BASE + query, wait_until='networkidle')
+    wait_ready(page)
+    for step in (1, 2, 3):
+        if mobile:
+            goto_step(page, step)
+        page.evaluate('window.scrollTo(0, 0)')
+        page.wait_for_timeout(180)
+        info = page.evaluate("() => ({max: document.documentElement.scrollHeight - innerHeight, "
+                                    "docH: document.documentElement.scrollHeight, vh: innerHeight})")
+        if info['max'] < 40:
+            print(f'  · {tag} step{step}: 넘치는 내용 없음 (docH {info["docH"]} / vh {info["vh"]})')
+            continue
+        print(f'  · {tag} step{step}: docH {info["docH"]} vh {info["vh"]} max {info["max"]}')
+        # ① 휠(데스크톱 감각)
+        page.mouse.move(width / 2, height / 2)
+        page.mouse.wheel(0, 260)
+        page.wait_for_timeout(260)
+        y1 = page.evaluate('Math.round(scrollY)')
+        check(f'{tag} step{step} 휠로 내려감', y1 > 20, f'scrollY {y1}')
+        page.mouse.wheel(0, -400)
+        page.wait_for_timeout(260)
+        y2 = page.evaluate('Math.round(scrollY)')
+        check(f'{tag} step{step} 휠로 올라감', y2 <= max(2, y1 - 200), f'{y1} → {y2}')
+        if not mobile:
+            continue
+        # ② 터치 드래그(손가락) — 아래로 굴리기 / 다시 위로
+        page.evaluate('window.scrollTo(0, 0)')
+        page.wait_for_timeout(150)
+        swipe(page, width / 2, height * 0.85, height * 0.25)
+        y3 = page.evaluate('Math.round(scrollY)')
+        check(f'{tag} step{step} 손가락으로 내려감', y3 > 20, f'scrollY {y3}')
+        swipe(page, width / 2, height * 0.25, height * 0.85)
+        y4 = page.evaluate('Math.round(scrollY)')
+        check(f'{tag} step{step} 손가락으로 올라감', y4 < y3, f'{y3} → {y4}')
+    # 본문이 스크롤을 막는 규칙이 남았는지(회귀 방지)
+    css = page.evaluate("() => { const b = getComputedStyle(document.body), h = getComputedStyle(document.documentElement);"
+                        "return {bodyOy: b.overflowY, bodySob: b.overscrollBehaviorY, htmlOy: h.overflowY}; }")
+    check(f'{tag} body 가 세로 스크롤을 막지 않음',
+          not (css['bodyOy'] in ('hidden', 'auto', 'scroll') and css['bodySob'] == 'none'), css)
+    ctx.close()
+
+
+def run_help(browser, tag, width, height, mobile=True):
+    """? 버튼 → 도구막대 버튼 안내(반투명 오버레이). 4초 자동 닫힘·아무 데나 탭하면 닫힘."""
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=mobile, has_touch=mobile, device_scale_factor=2)
+    page = ctx.new_page()
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    btn = '#fHelp' if page.evaluate("document.body.classList.contains('compact')") else '#btnHelp'
+    tap_at(page, btn, mobile)
+    page.wait_for_timeout(220)
+    shown = page.evaluate("!document.querySelector('#helpLayer').hidden")
+    check(f'{tag} ? 누르면 안내가 뜸', shown)
+    txt = page.evaluate("document.querySelector('#helpLayer').innerText")
+    check(f'{tag} 안내에 새 판·내 풀·플로팅 설명',
+          '새 판' in txt and ('풀' in txt or '태그' in txt) and ('플로팅' in txt or '일반' in txt), txt[:90])
+    box = page.evaluate("(() => { const p = document.querySelector('.help-panel'); if (!p) return null;"
+                        "const r = p.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top),"
+                        "Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; })()")
+    check(f'{tag} 안내 패널이 화면 안', box and box[0] >= -1 and box[2] <= box[4] + 1 and box[3] <= box[5] + 1, box)
+    targets = page.evaluate("document.querySelectorAll('.help-target').length")
+    check(f'{tag} 설명 중인 버튼에 링', targets >= 3, targets)
+    # 아무 데나 탭 → 즉시 닫힘
+    page.touchscreen.tap(width * 0.5, height * 0.9) if mobile else page.mouse.click(width * 0.5, height * 0.9)
+    page.wait_for_timeout(200)
+    check(f'{tag} 아무 데나 탭하면 닫힘', page.evaluate("document.querySelector('#helpLayer').hidden"))
+    # 다시 열면 4초 뒤 스스로 닫힌다
+    tap_at(page, btn, mobile)
+    page.wait_for_timeout(200)
+    check(f'{tag} 다시 열림', page.evaluate("!document.querySelector('#helpLayer').hidden"))
+    page.wait_for_timeout(4300)
+    check(f'{tag} 4초 뒤 자동으로 닫힘', page.evaluate("document.querySelector('#helpLayer').hidden"))
+    ctx.close()
+
+
 # Playwright 의 el.click() 은 누르기 전에 스스로 "보이게" 스크롤한다(CDP
 # scrollIntoViewIfNeeded). 그러면 앱이 튄 것인지 테스트 도구가 튄 것인지 구분이 안 된다.
 # 그래서 **사용자가 실제로 누를 좌표**를 계산해 마우스/터치를 그 자리에 보낸다.
@@ -335,6 +435,15 @@ def main():
         run_keyboard(browser, 300, 460, 240, '플로팅')
         run_keyboard_sheet(browser, 360, 740, 340, '모바일')
         run_keyboard_sheet(browser, 300, 460, 240, '플로팅')
+        print('[스크롤 — 사용자 입력으로 실제로 굴러가는가]')
+        run_scroll(browser, '일반', 360, 740, '?compact=0')
+        run_scroll(browser, '플로팅', 300, 300)
+        run_scroll(browser, '초압축', 280, 260)
+        run_scroll(browser, '데스크톱', 1080, 800, '', mobile=False)
+        print('[? 버튼 안내]')
+        run_help(browser, '모바일', 360, 740)
+        run_help(browser, '초압축', 280, 450)
+        run_help(browser, '데스크톱', 1080, 800, mobile=False)
         browser.close()
 
     print()

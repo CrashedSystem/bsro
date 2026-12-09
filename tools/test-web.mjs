@@ -303,6 +303,60 @@ check('수동 선픽 클릭도 호환 — 연동만 해제',
   /내 픽 번호를 고르면/.test($('#slotHint').textContent) &&
   $$('#phaseSeg button')[0].classList.contains('active'));
 
+// ── 스네이크 자동 차례 — 선공/후공 판별 + 아군/상대 자동 전환 큐 ────────
+const targetActive = () => ($('#pickTargetSeg .active') || {}).dataset;
+// 이미 켜져 있으면 다시 누르면 꺼지므로, 원하는 번호가 아닐 때만 누른다
+const selectSlot = (n) => {
+  const b = $$('#slotSeg button')[n - 1];
+  if (!b.classList.contains('active')) b.onclick();
+};
+$('#btnReset').onclick();
+await tick();
+selectSlot(4);                        // 4번 = 우리 팀(선공) 2번째 픽
+await tick();
+check('4번 픽 = 우리 팀 선픽 (선공)', /우리 팀 선픽 \(선공\)/.test($('#slotHint').textContent + $('#turnLine').textContent),
+  $('#turnLine').textContent);
+check('4번 시작 = 아군 1번째 차례', /아군 1번째/.test($('#turnLine').textContent), $('#turnLine').textContent);
+check('4번 시작 자동 대상 = 아군', (targetActive() || {}).target === 'ally', JSON.stringify(targetActive()));
+$('#allyMajor [data-mj]').onclick();
+await tick();
+check('아군 1명 뒤 = 상대 1번째 차례(자동 전환)', /상대 1번째/.test($('#turnLine').textContent),
+  $('#turnLine').textContent);
+check('아군 1명 뒤 자동 대상 = 상대', (targetActive() || {}).target === 'enemy' &&
+  $('.picks-card').dataset.target === 'enemy', JSON.stringify(targetActive()));
+$$('#enemyMajor [data-mj]')[1].onclick();   // 방금 쓴 1순위는 disabled — 2번째로
+await tick();
+check('상대 1명 뒤 = 상대 2번째 차례', /상대 2번째/.test($('#turnLine').textContent), $('#turnLine').textContent);
+$$('#enemyMajor [data-mj]')[2].onclick();
+await tick();
+check('선공→후공→후공이 끝나면 내 픽 차례', /지금 내 4번 픽 차례/.test($('#turnLine').textContent),
+  $('#turnLine').textContent);
+// 수동 토글은 그 턴만 덮어쓰고, 다음 픽부터 자동으로 돌아간다
+$('#btnReset').onclick();
+await tick();
+selectSlot(4);
+await tick();
+page_set_enemy();
+await tick();
+check('수동으로 상대를 골라 덮어쓸 수 있음', (targetActive() || {}).target === 'enemy');
+$('#enemyMajor [data-mj]').onclick();
+await tick();
+check('수동 덮어쓰기는 그 턴만 — 다음은 자동 차례(상대 2번째)', /상대 2번째/.test($('#turnLine').textContent),
+  $('#turnLine').textContent);
+// 후공(2·3·6번)은 상대 팀 선픽
+$('#btnReset').onclick();
+await tick();
+selectSlot(2);                       // 2번 = 후공팀 1번째
+await tick();
+check('2번 픽 = 상대 팀 선픽 (후공)', /상대 팀 선픽 \(후공\)/.test($('#slotHint').textContent), $('#slotHint').textContent);
+check('2번 = 상대 1번째부터 시작', /상대 1번째/.test($('#turnLine').textContent), $('#turnLine').textContent);
+selectSlot(6);                       // 6번 = 후공팀 3번째
+await tick();
+check('6번 픽 = 상대 팀 선픽 (후공)', /상대 팀 선픽 \(후공\)/.test($('#slotHint').textContent), $('#slotHint').textContent);
+check('6번 = 상대 1번째부터 시작', /상대 1번째/.test($('#turnLine').textContent), $('#turnLine').textContent);
+$('#btnReset').onclick();
+await tick();
+
 // ── 추천 카드에서 바로 밴(Exception) ──────────────────────────────────────
 $('#btnReset').onclick();
 await tick();

@@ -244,7 +244,8 @@
     $('mapInfoBar').innerHTML = `
       <div><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
       <div class="map-desc" style="color:var(--muted)">${esc(cur.desc)}</div>
-      <div style="color:var(--muted)">${src} ${esc(mm.winRange || '')} · 표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
+      <div class="mi-src" style="color:var(--muted)">${esc(src)} ${esc(mm.winRange || '')}</div>
+      <div class="mi-sample" style="color:var(--muted)">표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
     `;
   }
 

@@ -24,6 +24,10 @@ const dom = new JSDOM(html, {
 });
 const { window } = dom;
 window.localStorage.clear();
+// jsdom 은 레이아웃이 없어 scrollTo/scrollIntoView 가 "Not implemented" 만 찍는다.
+// 진짜 스크롤 검사는 tools/test-mobile.py(크로미움) 가 하고, 여기서는 호출만 막아 둔다.
+window.scrollTo = () => {};
+window.Element.prototype.scrollIntoView = () => {};
 window.__apiCalls = [];
 window.fetch = async (url) => {
   const u = String(url);
@@ -437,6 +441,68 @@ check('두 번째 스파/가젯이면 2로 표기',
   D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] }).star === 2 &&
   D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] }).gadget === 2,
   JSON.stringify(D.buildSlots({ ko: '척', build: ['티켓 검사', '고스트 열차'] })));
+
+// ── 플레이스타일 팁: 맵별·모드별 ──────────────────────────────────────
+// 제보: "젬 그랩인데 하이스트 팁(금고)이 적혀 있다", "팁이 너무 획일화".
+// 추천 카드의 팁은 ① 지금 맵 이름으로 시작하고 ② 타 모드 낱말이 없고
+// ③ 맵을 바꾸면 문장이 바뀌어야 한다.
+const engineMod = window.BrawlEngine;
+const tipOf = (card) => { const box = card.querySelector('.playstyle-box'); return box ? box.lastElementChild.textContent : ''; };
+const tipBody = (t) => t.split(' — ').slice(1).join(' — ');   // 머리말(모드·맵 이름) 제외
+const gemMapKo = $('#mapGrid button.active .map-name').textContent;
+const gemTips = $$('#recList .rec-card').map(tipOf);
+check('팁이 모드·맵으로 시작(젬 그랩 · 이중 곡선)', gemTips.every(t => t.startsWith('젬 그랩 · ' + gemMapKo)),
+  gemTips[0] && gemTips[0].slice(0, 40));
+check('젬 그랩 팁에 타 모드 낱말(금고·골대·현상금·거점) 없음',
+  gemTips.every(t => engineMod.modeLeak(tipBody(t), 'gem') === ''),
+  gemTips.map(t => engineMod.modeLeak(tipBody(t), 'gem')).join(','));
+check('플레이스타일 제목에 지금 맵', $$('#recList .ps-title').every(e => e.textContent.includes(gemMapKo)),
+  $$('#recList .ps-title')[0] && $$('#recList .ps-title')[0].textContent);
+// 히이스트 맵으로 바꾸면 팁이 바뀌고, 거기서는 금고 이야기가 나와도 된다.
+$$('#modeTabs button')[1].onclick();
+await tick();
+const heistMapKo = $('#mapGrid button.active .map-name').textContent;
+const heistTips = $$('#recList .rec-card').map(tipOf);
+check('맵을 바꾸면 팁도 바뀜(히이스트 · 맵 이름)', heistTips.every(t => t.startsWith('하이스트 · ' + heistMapKo)),
+  heistTips[0] && heistTips[0].slice(0, 40));
+check('맵이 바뀌면 문장 자체가 바뀜', gemTips.join() !== heistTips.join());
+check('팁이 서로 다른 문장(카드 3장)', new Set(gemTips).size === 3);
+// 젬 그랩으로 되돌리기
+$$('#modeTabs button')[0].onclick();
+await tick();
+check('engine.tipFor 노출', typeof engineMod.tipFor === 'function' && typeof engineMod.modeLeak === 'function');check('modeLeak: 젬 그랩에 금고 → 걸림', engineMod.modeLeak('금고 딜을 넣으세요', 'gem') === '금고');
+check('modeLeak: 젬 그랩에 보석 → 통과', engineMod.modeLeak('보석을 챙기세요', 'gem') === '');
+
+// ── 입력 중 재렌더·모드 전환 잠금(키보드 보호) ──────────────────────────
+// 검색어를 처도 검색창 노드가 그대로여야 안드로이드 키보드/IME 가 안 끊긴다.
+$('[data-act="add-ban"]').onclick();
+await tick();
+const searchEl = $('#searchInput');
+searchEl.focus();
+searchEl.value = '에드';
+searchEl.dispatchEvent(new window.Event('input', { bubbles: true }));
+await tick(); await tick();
+check('입력 후에도 검색창 노드 그대로', $('#searchInput') === searchEl);
+check('입력 후에도 검색 결과가 나옴', $$('#brawlerGrid button').length > 0, String($$('#brawlerGrid button').length));
+check('입력 후 검색어가 유지됨', $('#searchInput').value === '에드');
+// 키보드가 올라온 상태(입력 포커스)에서는 플로팅 모드를 바꾸지 않는다.
+const wasCompact = body.classList.contains('compact');
+$('#btnCompact').onclick();
+await tick();
+check('입력 중에는 플로팅 모드 전환 보류', body.classList.contains('compact') === wasCompact, String(body.classList.contains('compact')));
+searchEl.blur();
+await tick(); await new Promise(r => setTimeout(r, 200));
+check('입력을 마치면 미뤄 둔 모드 전환이 적용', body.classList.contains('compact') !== wasCompact, String(body.classList.contains('compact')));
+if (body.classList.contains('compact') !== wasCompact) $('#btnCompact').onclick();
+await tick();
+$('#btnCloseModal').onclick();
+await tick();
+
+// 모든 버튼은 type="button" — 폼 submit/페이지 점프 방지
+const noType = $$('button').filter(b => b.getAttribute('type') !== 'button');
+check('모든 버튼에 type="button"', noType.length === 0, noType.map(b => b.id || b.className).join(','));
+check('index.html 원본에도 type 없는 <button> 없음',
+  !/<button(?![^>]*type=)/.test(html), 'index.html');
 
 // ── 데이터에 개인정보 없음 ──────────────────────────────────────────────
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']

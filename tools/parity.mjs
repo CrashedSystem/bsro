@@ -24,6 +24,11 @@ const ok = (name, cond, extra = '') => {
   if (!cond) fails++;
 };
 
+// 맵 하나에서 109종 전부의 팁(맥락 없이)
+function tipsOf(mapId) {
+  return meta.brawlers.map(b => ({ id: b.id, tip: NEW.tipFor(mNew, mNew.byId[b.id], mapId, {}) }));
+}
+
 // ── A) 기본 경로 parity ────────────────────────────────────────────────────
 const mOld = OLD.buildModel(meta);
 const mNew = NEW.buildModel(meta);
@@ -190,6 +195,41 @@ for (const m of meta.maps) {
 }
 ok('C) 메이저 메타 18종 — 24맵 전부 18개·점수순·픽률×승률', mjBad === 0, `불량 ${mjBad}맵`);
 console.log('     예(이중 곡선):', mjFirst);
+
+// ── D) 플레이스타일 팁: 맵별·모드별 정합성 ─────────────────────────────────
+// 제보: "젬 그랩인데 하이스트 팁(금고)이 나온다" / "팁이 너무 획일화".
+// 팁은 지금 고른 맵에서 계산되고, 다른 모드 낱말이 섞이면 안 된다.
+const tacticMissing = meta.maps.filter(m => !NEW.MAP_TACTIC[m.id]);
+ok('D) 24맵 전부 맵별 전술 문장이 있음', tacticMissing.length === 0, tacticMissing.map(m => m.id).join(','));
+let leakBad = [], mapNameBad = [], thin = [], sameBrawler = 0;
+const perMapDistinct = {};
+for (const m of meta.maps) {
+  const tips = tipsOf(m.id);
+  perMapDistinct[m.id] = new Set(tips.map(t => t.tip)).size;
+  for (const row of tips) {
+    // "모드 · 맵 — 본문" 에서 본문만 검사한다(머리말은 모드 이름이라 당연히 그 모드 단어다).
+    const body = row.tip.split(' — ').slice(1).join(' — ');
+    const leak = NEW.modeLeak(body, m.mode);
+    if (leak) leakBad.push(`${m.id}/${row.id}:${leak}`);
+    if (!row.tip.includes(m.ko)) mapNameBad.push(`${m.id}/${row.id}`);
+  }
+  if (perMapDistinct[m.id] < 60) thin.push(`${m.id}=${perMapDistinct[m.id]}`);
+}
+ok('D) 타 모드 전용 낱말 누출 0건', leakBad.length === 0, leakBad.slice(0, 4).join(' / '));
+ok('D) 팁마다 지금 맵 이름이 들어감', mapNameBad.length === 0, mapNameBad.slice(0, 4).join(','));
+ok('D) 맵마다 팁이 실제로 달라짐(맵당 고유 60종 이상)', thin.length === 0, thin.join(','));
+// 같은 브롤러라도 맵이 바뀌면 팁이 바뀌어야 한다(모드만 바꾼 게 아니라 맵별).
+const sample = meta.brawlers.slice(0, 12);
+for (const b of sample) {
+  const set = new Set(meta.maps.map(m => NEW.tipFor(mNew, b, m.id, {})));
+  if (set.size === meta.maps.length) sameBrawler++;
+}
+ok('D) 같은 브롤러도 24맵에서 24가지 팁', sameBrawler === sample.length, `${sameBrawler}/${sample.length}`);
+// 손으로 쓴 문장(style)을 살릴 수 있는 곳은 살렸는가 — 전부 기계 문장이면 또 획일적이다.
+const styleKeep = ['gem', 'heist', 'bounty', 'ball', 'hotzone', 'ko']
+  .map(mode => meta.brawlers.filter(b => NEW.styleSafe(b.style, mode)).length);
+ok('D) 모드별로 70종 이상 자기 문장 유지', Math.min(...styleKeep) >= 70, styleKeep.join(','));
+console.log('     예:', NEW.tipFor(mNew, mNew.byId[meta.maps[0].top[0]], meta.maps[0].id, {}).slice(0, 120));
 
 // ── 요약 ────────────────────────────────────────────────────────────────
 console.log(`\nengine ${NEW.VERSION} — 실패 ${fails}건`);

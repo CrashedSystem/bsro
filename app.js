@@ -205,7 +205,37 @@
   }
 
   // ── 렌더 ────────────────────────────────────────────────────────────────
+  // 스크롤 보존 — renderAll 은 카드 여러 개를 innerHTML 로 갈아엎는다. 그 순간 문서가
+  // 잠깐 짧아지면 브라우저가 scrollY 를 "새 최대값"으로 잘라 버려서, 버튼을 누를 때마다
+  // 화면이 위로 튀었다. 그래서 바꾸기 전 위치를 잡아 두고 다 그린 뒤 되돌린다.
+  //   · window.scrollY/scrollX        → 페이지 스크롤
+  //   · 내부 스크롤러(mapGrid·poolGrid·freeGrid·brawlerGrid·roleFilters·recList)
+  //     → 목록을 다시 그려도 보던 자리를 유지
+  const SCROLLERS = ['#mapGrid', '#poolGrid', '#freeGrid', '#brawlerGrid', '#recList', '#roleFilters', '#modalMajor'];
+  function captureScroll() {
+    const box = [];
+    SCROLLERS.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        if (el.scrollTop || el.scrollLeft) box.push([el, el.scrollTop, el.scrollLeft]);
+      });
+    });
+    return { x: window.scrollX || 0, y: window.scrollY || 0, box: box };
+  }
+  function restoreScroll(sc) {
+    if (!sc) return;
+    sc.box.forEach(it => {
+      const el = it[0];
+      if (!el || !el.isConnected) return;
+      el.scrollTop = it[1];
+      el.scrollLeft = it[2];
+    });
+    if ((window.scrollY || 0) !== sc.y || (window.scrollX || 0) !== sc.x) {
+      window.scrollTo(sc.x, sc.y);      // 기본 동작은 instant (CSS scroll-behavior 를 쓰지 않는다)
+    }
+  }
+  // 렌더 도중에 들어오는 중복 호출(연속 탭)은 한 번으로 합친다 — DOM 을 두 번 갈지 않는다.
   function renderAll() {
+    const sc = captureScroll();
     renderPool();
     renderModes();
     renderMaps();
@@ -215,6 +245,19 @@
     renderPickTarget();
     renderRecommendations();
     renderSteps();
+    restoreScroll(sc);
+    // 브라우저는 "누른 버튼의 포커스"를 다음 프레임에 화면으로 끌어오려 한다. 그 버튼이
+    // 이번 렌더로 사라졌으면 엉뚱한 곳으로 스크롤되면서 화면이 위로 튄다(모바일 제보 증상).
+    // 그 프레임이 지난 뒤 한 번 더 제자리로 돌려눈다 — 단, 그 사이에 손으로 스크롤하지
+    // 않았을 때만(휠·터치 스크롤은 사용자 의도다).
+    if (typeof requestAnimationFrame !== 'function') return;
+    const y = sc.y, x = sc.x, token = scrollToken;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (token !== scrollToken) return;   // 그 사이 단계 이동 등 다른 스크롤이 있었다
+      if (Date.now() - physicalScrollAt < 150) return;
+      if (Math.abs((window.scrollY || 0) - y) <= 1 && Math.abs((window.scrollX || 0) - x) <= 1) return;
+      window.scrollTo(x, y);
+    }));
   }
 
   function renderPool() {
@@ -278,7 +321,7 @@
       return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
     });
     $('poolGrid').innerHTML = list.map(b =>
-      `<button class="pool-chip ${inPool.has(b.id) ? 'on' : ''}" data-pool-id="${esc(b.id)}">${esc(b.ko)}</button>`
+      `<button type="button" class="pool-chip ${inPool.has(b.id) ? 'on' : ''}" data-pool-id="${esc(b.id)}">${esc(b.ko)}</button>`
     ).join('');
     $('poolGrid').querySelectorAll('[data-pool-id]').forEach(btn => {
       btn.onclick = () => togglePool(btn.dataset.poolId);
@@ -297,7 +340,7 @@
     const fg = $('freeGrid');
     if (fg) {
       fg.innerHTML = freeList.map(b =>
-        `<button class="pool-chip free-chip ${freeSet.has(b.id) ? 'on' : ''}" data-free-id="${esc(b.id)}">${esc(b.ko)}</button>`
+        `<button type="button" class="pool-chip free-chip ${freeSet.has(b.id) ? 'on' : ''}" data-free-id="${esc(b.id)}">${esc(b.ko)}</button>`
       ).join('');
       fg.querySelectorAll('[data-free-id]').forEach(btn => {
         btn.onclick = () => toggleFree(btn.dataset.freeId);
@@ -328,7 +371,7 @@
   function renderModes() {
     const el = $('modeTabs');
     el.innerHTML = model.meta.modes.map(m =>
-      `<button class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">${esc(m.name)}</button>`
+      `<button type="button" class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">${esc(m.name)}</button>`
     ).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
@@ -344,7 +387,7 @@
     const el = $('mapGrid');
     const list = model.maps.filter(m => m.mode === state.mode);
     el.innerHTML = list.map(m => `
-      <button class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${esc(m.id)}">
+      <button type="button" class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${esc(m.id)}">
         <div class="map-name">${esc(m.ko)}</div>
         <div class="map-en">${esc(m.en)}</div>
       </button>
@@ -356,9 +399,16 @@
         renderAll();
       };
     });
-    // 선택된 맵이 화면 밖(가로 스크롤)에 있으면 보이게
+    // 선택된 맵이 가로 스크롤 밖에 있으면 **그 줄 안에서만** 보이게 한다.
+    // scrollIntoView 는 조상인 페이지까지 스크롤해서, 다른 버튼을 누를 때마다 화면이
+    // 맨 위로 튀었다(모바일에서 제보된 증상). 컨테이너 scrollLeft 만 만진다.
     const act = el.querySelector('.map-btn.active');
-    try { if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+    if (act && el.scrollWidth > el.clientWidth + 1) {
+      const left = act.offsetLeft - (el.clientWidth - act.offsetWidth) / 2;
+      const visible = act.offsetLeft >= el.scrollLeft - 1 &&
+        act.offsetLeft + act.offsetWidth <= el.scrollLeft + el.clientWidth + 1;
+      if (!visible) el.scrollLeft = Math.max(0, left);
+    }
 
     const cur = model.mapById[state.mapId];
     const mm = (model.meta.mapMeta || {})[cur.id] || {};
@@ -431,9 +481,9 @@
     const banEl = $('banSlots');
     $('banCount').textContent = `${state.bans.length}/6`;
     let banHtml = state.bans.map((id, i) =>
-      `<button class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+      `<button type="button" class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.bans.length < 6) banHtml += `<button class="slot-chip" data-act="add-ban"><span class="plus">+</span><span class="slot-nm">+ 밴</span></button>`;
+    if (state.bans.length < 6) banHtml += `<button type="button" class="slot-chip" data-act="add-ban"><span class="plus">+</span><span class="slot-nm">+ 밴</span></button>`;
     banEl.innerHTML = banHtml;
 
     // 맵별 밴 TOP 3 — 잘 나오면서(픽률) 잘 이기는(승률) 픽. 원탭으로 밴 슬롯에 넣는다.
@@ -451,23 +501,23 @@
             <span class="bi">${i + 1}</span>
             <span class="bn">${esc(ko(r.id))}</span>
             <span class="bm">승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%</span>
-            <button data-qban="${esc(r.id)}">밴</button>
+            <button type="button" data-qban="${esc(r.id)}">밴</button>
           </div>`).join('');
     }
 
     const allyEl = $('allySlots');
     $('allyCount').textContent = `${state.allies.length}/2`;    let allyHtml = state.allies.map((id, i) =>
-      `<button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+      `<button type="button" class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally"><span class="plus">+</span><span class="slot-nm">+ 아군</span></button>`;
+    if (state.allies.length < 2) allyHtml += `<button type="button" class="slot-chip" data-act="add-ally"><span class="plus">+</span><span class="slot-nm">+ 아군</span></button>`;
     allyEl.innerHTML = allyHtml;
 
     const enemyEl = $('enemySlots');
     $('enemyCount').textContent = `${state.enemies.length}/3`;
     let enemyHtml = state.enemies.map((id, i) =>
-      `<button class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+      `<button type="button" class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
     ).join('');
-    if (state.enemies.length < 3) enemyHtml += `<button class="slot-chip" data-act="add-enemy"><span class="plus">+</span><span class="slot-nm">+ 상대</span></button>`;
+    if (state.enemies.length < 3) enemyHtml += `<button type="button" class="slot-chip" data-act="add-enemy"><span class="plus">+</span><span class="slot-nm">+ 상대</span></button>`;
     enemyEl.innerHTML = enemyHtml;
 
     document.querySelectorAll('[data-act="rm-ban"]').forEach(b => b.onclick = () => { state.bans.splice(+b.dataset.i, 1); renderAll(); });
@@ -631,8 +681,8 @@
             ${ownPill}
           </div>
           <div class="playstyle-box">
-            <div class="ps-title">플레이스타일 제안 (만렙 기준 · 기어 자유)</div>
-            <div>${esc(item.tactic || b.style || '')}</div>
+            <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준 · 기어 자유)</div>
+            <div>${esc(item.tip || item.tactic || b.style || '')}</div>
           </div>
         </div>`;
     }).join('');
@@ -674,8 +724,12 @@
     $('modalTitle').textContent = titles[targetType];
     renderModalContent();
     $('modalBackdrop').classList.add('open');
-    // 플로팅(작은 팝업)에서는 키보드가 창을 덮어서 자동 포커스를 하지 않는다.
-    setTimeout(() => { if (!state.search && !isCompact()) $('searchInput').focus(); }, 60);
+    // 자동 포커스는 마우스·트랙패드가 있는 화면에서만. 손가락 기기에서는 키보드가 목록을
+    // 덮고, 포커스 때문에 화면이 위로 튀어 오른다.
+    const finePointer = (() => { try { return window.matchMedia('(pointer: fine)').matches; } catch (e) { return false; } })();
+    setTimeout(() => {
+      if (finePointer && !isCompact() && !state.search && !inputFocused()) $('searchInput').focus();
+    }, 60);
   }
 
   function closeModal() { $('modalBackdrop').classList.remove('open'); }
@@ -689,22 +743,33 @@
     el.style.display = typing ? 'none' : '';
   }
 
+  // 모달 열기/정렬·역할 변경 = 전체 다시 그리기. 글자 입력은 목록만(renderModalList) —
+  // 검색창 자신과 칩 DOM 을 건드리지 않아야 키보드·포커스가 안 튕긴다.
   function renderModalContent() {
     renderModalMajor();
     syncModalMajor();
+    renderModalControls();
+    renderModalList();
+  }
+
+  function renderModalControls() {
     const sortSeg = $('sortSeg');
     if (sortSeg) sortSeg.querySelectorAll('button').forEach(b => {
       b.classList.toggle('active', b.dataset.sort === state.sort);
-      b.onclick = () => { state.sort = b.dataset.sort; renderModalContent(); };
+      b.onclick = () => { state.sort = b.dataset.sort; renderModalList(); };
     });
     const rf = $('roleFilters');
     rf.innerHTML = model.meta.roles.map(r =>
-      `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`
+      `<button type="button" class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`
     ).join('');
     rf.querySelectorAll('button').forEach(btn => {
-      btn.onclick = () => { state.roleFilter = btn.dataset.role; renderModalContent(); };
+      btn.onclick = () => { state.roleFilter = btn.dataset.role; renderModalList(); };
     });
+  }
 
+  // keep=true 면 목록 스크롤을 유지한다. 검색어·정렬·역할이 바뀌면 결과가 달라지므로
+  // 맨 위로 올린다(보던 자리를 유지하면 결과가 화면 밖에 생긴다).
+  function renderModalList(keep) {
     const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
     const q = state.search.trim().toLowerCase();
     const cur = model.mapById[state.mapId];
@@ -727,7 +792,9 @@
       return true;
     }).sort(cmp);
 
-    $('brawlerGrid').innerHTML = list.map(b => {
+    const grid = $('brawlerGrid');
+    const keepTop = (keep && grid) ? grid.scrollTop : 0;
+    grid.innerHTML = list.map(b => {
       const isUsed = used.has(b.id);
       const st = E.mapWrOf(model, b.id, cur.id);
       const isMapTop = cur.top.includes(b.id);
@@ -736,14 +803,15 @@
         : `${b.role} · ${b.tier}`;
       const outOfPool = state.poolMode === 'mine' && !pool.has(b.id) ? ' · 11렙 밖' : '';
       return `
-        <button class="b-item ${isUsed ? 'disabled' : ''}" data-id="${esc(b.id)}">
+        <button type="button" class="b-item ${isUsed ? 'disabled' : ''}" data-id="${esc(b.id)}">
           ${portrait(b, 34)}
           <div class="b-name">${esc(b.ko)}</div>
           <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${esc(tag + outOfPool)}</div>
         </button>`;
     }).join('');
 
-    $('brawlerGrid').querySelectorAll('button').forEach(btn => {
+    grid.scrollTop = keepTop;
+    grid.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         const id = btn.dataset.id;
         if (state.modalTarget === 'ban' && state.bans.length < 6) state.bans.push(id);
@@ -1045,7 +1113,48 @@
   }
   function isCompact() { return state.compact === null ? autoCompact() : state.compact; }
 
-  function applyCompact() {
+  // ── 키보드·뷰포트 ───────────────────────────────────────────────────────
+  // 소프트웨어 키보드가 올라오면 보이는 영역(visualViewport)만 줄어든다. 그때 layout 을
+  // 다시 판정하거나 다시 그리면 포커스/키보드가 튕긴다. 그래서 여기서는 CSS 변수와
+  // body 클래스만 갱늨한다 — DOM 재렌더·모드 재판정 금지.
+  const raf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0));
+  function inputFocused() {
+    const a = document.activeElement;
+    if (!a) return false;
+    const t = (a.tagName || '').toLowerCase();
+    return t === 'input' || t === 'textarea' || t === 'select' || a.isContentEditable === true;
+  }
+  let vvTimer = 0;
+  let listRaf = 0;
+  // 마지막으로 "손으로" 스크롤한 시각 — 렌더 뒤 스크롤 복원이 사용자 스크롤을 방해하지 않게.
+  let physicalScrollAt = 0;
+  // 렌더 뒤 복원 예약을 무효로 만드는 토큰 — 단계 이동처럼 의도적으로 스크롤할 때 올린다.
+  let scrollToken = 0;
+  ['wheel', 'touchmove'].forEach(ev => window.addEventListener(ev, () => { physicalScrollAt = Date.now(); }, { passive: true }));
+  function syncViewport() {
+    if (vvTimer) return;
+    vvTimer = raf(() => {
+      vvTimer = 0;
+      const vv = window.visualViewport;
+      const h = Math.round(vv ? vv.height : window.innerHeight);
+      const top = Math.round(vv ? vv.offsetTop : 0);
+      const layoutH = Math.round(window.innerHeight);
+      const root = document.documentElement;
+      root.style.setProperty('--vvh', h + 'px');
+      root.style.setProperty('--vv-top', top + 'px');
+      // 키보드가 덮은 높이 > 100px 이거나, 보이는 영역 자체가 매우 낮으면(= 키보드·작은 창)
+      const kb = (layoutH - h > 100) || h < 440;
+      document.body.classList.toggle('kb-open', kb);
+      document.body.classList.toggle('kb-focus', inputFocused());
+    });
+  }
+
+  // 키보드가 올라와 있는 동안에는 레이아웃(플로팅 모드)을 바꾸지 않는다 —
+  // 바꾸면 바로 그 순간 카드가 재배치되고 키보드가 닫힌다.
+  let pendingCompact = false;
+  function applyCompact(force) {
+    if (!force && inputFocused()) { pendingCompact = true; return; }
+    pendingCompact = false;
     const on = isCompact();
     document.body.classList.toggle('compact', on);
     document.body.dataset.step = String(state.step);
@@ -1076,10 +1185,14 @@
   function goStep(n) {
     const s = Math.max(1, Math.min(3, n || 1));
     if (s === state.step) return;
+    // 키보드가 올라와 있는 동안 단계를 바꾸면 포커스가 날아간다 — 그때는 막는다.
+    if (inputFocused()) return;
     state.step = s;
     renderSteps();
-    const el = document.querySelector('[data-step-panel="' + s + '"]');
-    try { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); } catch (e) {}
+    // 단계 카드는 한 장만 보이므로 바뀌면 맨 위부터 읽는 게 맞다. 문서가 짧아졌을 때
+    // scrollIntoView 가 엉뚱한 곳까지 굴리지 않도록 직접 0 으로 올린다.
+    scrollToken++;
+    window.scrollTo(0, 0);
   }
 
   // ── PWA ─────────────────────────────────────────────────────────────────
@@ -1105,11 +1218,29 @@
 
   // ── 이벤트 ──────────────────────────────────────────────────────────────
   function bind() {
-    $('searchInput').oninput = (e) => { state.search = e.target.value; renderModalContent(); };
-    $('searchInput').onfocus = () => { state.searchFocus = true; syncModalMajor(); };
+    // 글자 입력은 목록만 다시 그린다 — 검색창과 역할 칩은 그대로 두어야
+    // 안드로이드 키보드/IME 가 안 끊기고 포커스가 안 튕긴다.
+    $('searchInput').oninput = (e) => {
+      state.search = e.target.value;
+      syncModalMajor();
+      if (listRaf) return;                       // 한 프레임에 한 번만
+      listRaf = raf(() => { listRaf = 0; renderModalList(); });
+    };
+    $('searchInput').onfocus = () => { state.searchFocus = true; syncModalMajor(); syncViewport(); };
     $('searchInput').onblur = () => { state.searchFocus = false; syncModalMajor(); };
     $('btnCloseModal').onclick = closeModal;
     $('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
+
+    // 모든 <button> 은 폼 submit/페이지 점프를 할 수 없어야 한다.
+    // 정적 HTML 은 type="button" 을 달았고, 앞으로 추가되는 동적 버튼은 여기서 막는다.
+    // `#` 링크도 기본 동작(맨 위로 점프)을 쓰지 않는다.
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      const btn = t && t.closest ? t.closest('button') : null;
+      if (btn && !btn.hasAttribute('type')) btn.setAttribute('type', 'button');
+      const a = t && t.closest ? t.closest('a[href="#"]') : null;
+      if (a) e.preventDefault();
+    }, true);
     const doReset = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
     $('btnReset').onclick = doReset;
 
@@ -1234,15 +1365,31 @@
   }
 
   // ── 시작 ────────────────────────────────────────────────────────────────
-  applyCompact();
+  applyCompact(true);
   bind();
   setupPWA();
+  syncViewport();
   try {
     const mq = window.matchMedia('(max-width: 420px)');
+    // 창 폭이 바뀌어도 입력 중이면 미룬다(키보드 올라온 상태에서 카드를 다시 깔면 안 된다).
     const onChange = () => { if (state.compact === null) applyCompact(); };
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);
   } catch (e) {}
+  // 키보드·주소창·회전으로 보이는 영역이 바뀌면 CSS 변수만 갱신한다.
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('scroll', syncViewport);
+  }
+  window.addEventListener('resize', syncViewport);
+  window.addEventListener('orientationchange', () => setTimeout(syncViewport, 150));
+  document.addEventListener('focusin', () => setTimeout(syncViewport, 120));
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      syncViewport();
+      if (pendingCompact && !inputFocused()) applyCompact(true);
+    }, 120);
+  });
   load().then(() => {
     if (!model) return;
     buildNameIndex();                 // 태그 조회가 브롤러 이름을 맞출 수 있게 먼저

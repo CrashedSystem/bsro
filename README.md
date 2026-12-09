@@ -147,16 +147,47 @@ QR 판독은 **전부 브라우저 안에서** 끝납니다. 이미지도 `token
 6. 실측: `dev/float-preview.html` 이 280×450 · 300×460 · 320×500 프레임을 띄우고 각 창의
    `scrollHeight - clientHeight` 를 배지로 보여 줍니다(초록 = 스크롤 0). 3단계 전부 통과합니다.
 
+### 플레이스타일 제안 — 맵마다 다른 전술 팁
+
+추천 카드의 플레이스타일은 **지금 고른 맵에서** 계산합니다. 예전에는 브롤러마다 한 줄(`meta.json`의
+`style`)을 모드와 무관하게 그대로 보여 줘서, 젬 그랩 맵에 하이스트용 "금고" 이야기가 섞여 나왔습니다.
+
+- 머리말이 `젬 그랩 · 이중 곡선 —` 처럼 **모드 · 맵**으로 시작합니다. 화면만 봐도 어느 맵 팁인지 압니다.
+- 본문은 ① 그 맵의 전술 한 줄(`MAP_TACTIC`, 24맵 전부) ② 브롤러의 자기 문장(`style`)을 쓰되,
+  **다른 모드 전용 낱말(금고·보석·골대·현상금·거점·녹아웃…)이 하나라도 걸리면 그 문장은 버리고**
+  ③ 역할(탱커·어쌔신…) × 그 맵 지형(부쉬·벽·개활지…) 문장으로 대신합니다.
+  ④ 상대 픽이 있으면 `상대 ○○ 담당:` 이 앞에 붙습니다.
+- 모드별 금지어는 `engine.js` 의 `MODE_FORBID`, 맵별 전술은 `MAP_TACTIC`, 역할·지형 문장은
+  `ROLE_DUTY`·`TAG_ACTION` 에 있습니다. 24맵 × 109종 = 2,616가지가 서로 다르고,
+  같은 브롤러라도 맵이 바뀌면 문장이 바뀝니다(테스트가 확인).
+- `recommend()` 결과에 `tip`(맵별) 이 새로 붙습니다. 1.0.0 사양인 `tactic` 은 Android parity 를
+  위해 그대로 두었으니, Android 쪽은 `tip` 을 읽으면 됩니다.
+
+### 폰에서 쓰기 — 스크롤·키보드
+
+- **버튼을 눌러도 화면이 안 튑니다**: 렌더 전에 `scrollY`·내부 목록 스크롤 위치를 잡아 두고, 다시 그린 뒤
+  되돌립니다. 예전에는 카드를 통째로 갈아엎는 순간 문서가 짧아져 브라우저가 스크롤을 잘라 버렸고
+  (`scrollIntoView` 까지 겹쳐) 버튼마다 화면이 맨 위로 튀었습니다.
+- **소프트웨어 키보드**: 보이는 영역(`visualViewport`)을 `--vvh` 로 CSS 에 넘겨 모달·태그 시트가
+  키보드 위에 들어옵니다. 키보드가 올라온 동안에는 플로팅 모드 재판정·재렌더를 하지 않고,
+  검색 입력은 **목록만** 다시 그립니다(검색창 노드를 건드리지 않아 IME·포커스가 유지됩니다).
+
 ## 개발
 
 ```bash
 node tools/validate.mjs     # 데이터·PWA·개인정보·개편 연결 불변 조건 검사
-node tools/parity.mjs       # engine.js 기본 경로 parity + 확장(phase/pool/밴TOP3/지형/메이저)
-node tools/test-web.mjs     # jsdom 통합 테스트 (지형·그리드·어거지 배지·카드 스텝·정렬·무료 만렙·링크 파싱)
+node tools/parity.mjs       # engine.js 기본 경로 parity + 확장(phase/pool/밴TOP3/지형/메이저/맵별 팁)
+node tools/test-web.mjs     # jsdom 통합 테스트 (지형·그리드·어거지 배지·카드 스텝·정렬·무료 만렙·링크 파싱·맵별 팁)
 node tools/test-qr.mjs      # jsQR 번들이 QR 픽스처에서 친구 초대 링크를 읽는지(가짜 태그 TESTQRTAG)
+python3 tools/test-mobile.py # 진짜 크로미움 — 모바일/플로팅/키보드에서 스크롤 튐·레이아웃 붕괴 검사
 node tools/build-meta.mjs   # Draft Lookout + 초상화로 meta.json 재생성
 python3 -m http.server 8000 # 로컬 확인 → http://localhost:8000
 ```
+
+`tools/test-mobile.py` 는 `pip install playwright && python -m playwright install chromium` 이 필요합니다
+(없으면 `SKIP` 으로 끝나고 커밋을 막지 않습니다). 360×740 · 300×460 · 280×450 · 폰 일반뷰 · 데스크톱에서
+버튼을 좌표로 직접 눌러 `scrollY` 가 튀지 않는지, 키보드가 올라온 상태(뷰포트 340/240px)에서
+검색창·결과 목록이 보이고 포커스가 유지되는지, 태그 시트가 키보드 위에 들어오는지 확인합니다.
 
 플로팅(팝업) 창 크기 확인용 페이지가 따로 있습니다 — `/dev/float-preview.html` 이 같은 페이지를
 **280×450 · 300×460 · 320×500 · 380×740** iframe 과 3단계(step=1·2·3)로 띄우고(`?compact=1&step=3`),
@@ -184,6 +215,11 @@ E.majorMeta(model, mapId, 18);      // [{ id, wr, raw, share, sets, score }, ...
 // 지형 정보·적합도
 E.terrainInfo(model, mapId);        // { tags:[{key,ko,why}], text, why }
 E.terrainFit(model, brawlerId, mapId); // { bonus: ±4, lift, tag } — lift = 그 지형 맵들에서의 승률 − 자기 전체 평균
+
+// 맵·모드별 플레이스타일 팁 (추천 결과의 tip 과 같은 문장)
+E.tipFor(model, model.byId['Mr. P'], mapId, { enemies: [...] });  // '젬 그랩 · 이중 곡선 — ...'
+E.modeLeak('금고 딜', 'gem');       // '금고'  — 타 모드 낱말 검사
+E.styleSafe(brawler.style, 'gem');  // 이 모드에서 그대로 써도 되는 문장이면 그 문장, 아니면 ''
 ```
 
 지형 가산은 `opts.terrain === true` 이거나, 웹처럼 `opts.phase`/`opts.poolIds` 를 넘겼을 때만 켜진다.

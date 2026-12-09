@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>bsro · 브롤스타즈 경쟁전 밴픽 도우미</title>
 <meta name="description" content="브롤스타즈 경쟁전 밴픽 도우미. 24개 맵 실측 승률·상성·시너지로 추천하고, 내 태그로 11레벨 풀만 골라 줍니다. 데이터는 data/meta.json 하나에서 옵니다.">
 <meta name="theme-color" content="#0f131a">
@@ -56,6 +56,9 @@
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* --vvh / --vv-top: 지금 "보이는 영역"의 높이와 위쪽 오프셋. app.js 의 syncViewport() 가
+     visualViewport 로 채운다. 소프트웨어 키보드가 올라와도 모달·시트가 그 안에 들어온다. */
+  :root { --vvh: 100dvh; --vv-top: 0px; }
   html, body {
     margin: 0;
     padding: 0;
@@ -66,6 +69,8 @@
     font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
     line-height: 1.45;
     overflow-x: hidden;
+    /* 당겨서 새로고침·바운스로 게임 화면이 흔들리지 않게 */
+    overscroll-behavior-y: none;
   }
 
   .wrap {
@@ -499,21 +504,39 @@
   .hint-bar b { color: var(--text); }
 
   /* Picker Modal */
+  /* 배경은 "지금 보이는 영역"에 고정한다 — position:fixed + inset:0 은 키보드가 올라와도
+     layout viewport 에 붙어 있어서, 모달 아래쪽이 키보드 뒤로 사라진다. */
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+    position: fixed; left: 0; right: 0; top: var(--vv-top); height: var(--vvh);
+    background: rgba(0, 0, 0, 0.65);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    overscroll-behavior: contain;
   }
   .modal-backdrop.open { display: flex; }
   @media (min-width: 640px) { .modal-backdrop.open { align-items: center; } }
   .modal {
-    width: 100%; max-width: 560px; max-height: 82vh;
+    width: 100%; max-width: 560px; max-height: calc(var(--vvh) - 8px);
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 18px 18px 0 0;
     display: flex; flex-direction: column;
     padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
   }
+  /* 키보드가 올라온 상태: 위에서부터 붙이고, 높이를 보이는 영역에 딱 맞춰 목록이
+     남는 공간을 전부 쓰게 한다(예전엔 결과 목록이 0px 로 찌그러졌다). */
+  body.kb-open .modal-backdrop { align-items: flex-start; }
+  body.kb-open .modal {
+    height: calc(var(--vvh) - 8px); max-height: none;
+    border-radius: 14px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  body.kb-open .modal-head { margin-bottom: 4px; }
+  body.kb-open #sortSeg { display: none; }
+  body.kb-open .role-filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
+  body.kb-open .search-input { margin-bottom: 4px; }
   @media (min-width: 640px) { .modal { border-radius: 18px; } }
   .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  /* 모달 안에서 줄어드는 건 결과 목록 하나뿐이어야 한다 — 머리말·검색창·칩이
+     눌려 찌그러지면 키보드 위에서 반쯤 잘린 칩이 보인다. */
+  .modal-head, .search-input, #sortSeg, .role-filters, #modalMajor { flex: 0 0 auto; }
   .modal-head h2 { margin: 0; font-family: Jua, Pretendard, sans-serif; font-size: 17px; font-weight: 400; }
   .search-input {
     width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -534,6 +557,8 @@
   .brawler-grid {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
     overflow-y: auto; padding-right: 2px; -webkit-overflow-scrolling: touch;
+    /* 남는 높이를 목록이 가져간다 — 키보드가 올라와도 0px 로 찌그러지지 않게 */
+    flex: 1 1 auto; min-height: 0; overscroll-behavior: contain;
   }
   @media (min-width: 480px) { .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .b-item {
@@ -608,11 +633,14 @@
   /* 내 풀은 도구막대 [11렙/전체]·[태그] 버튼 뒤로 접고, 탭하면 아래에서 시트로 올린다. */
   body.compact .pool-card { display: none; }
   body.compact.pool-sheet .pool-card {
-    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
-    max-height: 88vh; overflow-y: auto; margin: 0; padding: 8px;
-    border-radius: 14px 14px 0 0; border-color: var(--gold);
+    display: block; position: fixed; left: 0; right: 0; z-index: 60;
+    top: var(--vv-top); bottom: auto; max-height: var(--vvh);
+    overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 8px;
+    border-radius: 0 0 14px 14px; border-color: var(--gold);
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
   }
+  /* 시트는 보이는 영역 위쪽부터 채운다(아래에서만 올리면 키보드에 가린다) */
+  body.kb-open.compact.pool-sheet .pool-card { height: var(--vvh); }
   body.compact .pool-head { flex-direction: row; align-items: center; gap: 4px; }
   body.compact .pool-head .sec-title { display: none; }
   body.compact.pool-sheet .pool-head { flex-wrap: wrap; }
@@ -755,15 +783,16 @@
   body.compact #recList .rec-card.top1 .playstyle-box {
     padding: 1px 4px; font-size: 9.5px; line-height: 1.3; border-left-width: 2px;
   }
+  /* 맵별 팁(모드·맵·역할)은 3줄까지 — 너무 길면 접는다 */
   body.compact #recList .rec-card.top1 .playstyle-box > div:last-child {
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
   body.compact .playstyle-box .ps-title { display: none; }
   body.compact .trio-box,
   body.compact .hint-bar { display: none; }
 
   /* 브롤러 선택 모달 — 역할 칩은 절대 잘리지 않게 줄바꿈, 정렬 세그 1줄 */
-  body.compact .modal { max-height: 92vh; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  body.compact .modal { max-height: calc(var(--vvh) - 6px); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
   /* 플로팅 모달에서는 2단계 화면에 이미 메이저 원탭이 있으니, 모달은 검색·목록에 집중한다 */
   body.compact #modalMajor { display: none; }
   body.compact .modal-head { margin-bottom: 6px; }
@@ -801,9 +830,9 @@
       <span class="data-version" id="dataVersion"></span>
     </div>
     <div class="head-actions">
-      <button class="btn-reset btn-install" id="btnInstall">설치</button>
-      <button class="btn-reset" id="btnCompact" title="260~380px 플로팅 창용 초컴팩트 레이아웃">플로팅</button>
-      <button class="btn-reset" id="btnReset">새 판</button>
+      <button type="button" class="btn-reset btn-install" id="btnInstall">설치</button>
+      <button type="button" class="btn-reset" id="btnCompact" title="260~380px 플로팅 창용 초컴팩트 레이아웃">플로팅</button>
+      <button type="button" class="btn-reset" id="btnReset">새 판</button>
     </div>
   </header>
 
@@ -820,15 +849,15 @@
     <div class="pool-head">
       <div class="sec-title">🎯 내 풀 <span class="pool-badge all" id="poolBadge">전체</span></div>
       <div class="seg" id="poolSeg">
-        <button data-pool="all" class="active">전체 109종</button>
-        <button data-pool="mine">내 11렙만</button>
+        <button type="button" data-pool="all" class="active">전체 109종</button>
+        <button type="button" data-pool="mine">내 11렙만</button>
       </div>
     </div>
     <div class="pool-line" id="poolLine"></div>
     <div class="pool-actions">
-      <button class="btn-reset" id="btnTagPanel">태그</button>
-      <button class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
-      <button class="btn-reset pool-close" id="btnPoolClose">닫기</button>
+      <button type="button" class="btn-reset" id="btnTagPanel">태그</button>
+      <button type="button" class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
+      <button type="button" class="btn-reset pool-close" id="btnPoolClose">닫기</button>
     </div>
     <div class="pool-panel" id="poolPanel" style="display:none;">
       <div class="panel-grid">
@@ -849,9 +878,9 @@
       <p class="qr-faq"><b>FAQ: 스샷 올리면 친구창 털리나요?</b> → 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
         처리되고 <code>token</code>이나 스샷 이미지는 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐이에요.</p>
       <div class="pool-actions" style="margin-top:8px;">
-        <button class="btn-reset" id="btnLoadTag">태그 불러오기</button>
-        <button class="btn-reset" id="btnAll11">전부 11렙</button>
-        <button class="btn-reset" id="btnNone11">전부 해제</button>
+        <button type="button" class="btn-reset" id="btnLoadTag">태그 불러오기</button>
+        <button type="button" class="btn-reset" id="btnAll11">전부 11렙</button>
+        <button type="button" class="btn-reset" id="btnNone11">전부 해제</button>
       </div>
       <div class="pool-status" id="poolStatus"></div>
       <div class="pool-grid" id="poolGrid"></div>
@@ -908,20 +937,20 @@
         <div class="draft-slot">
           <div class="slot-head">🎯 내 픽 번호 <span>실제 스네이크 1-2-2-1</span></div>
           <div class="seg slot-seg" id="slotSeg">
-            <button data-slot="1">1</button>
-            <button data-slot="2">2</button>
-            <button data-slot="3">3</button>
-            <button data-slot="4">4</button>
-            <button data-slot="5">5</button>
-            <button data-slot="6">6</button>
+            <button type="button" data-slot="1">1</button>
+            <button type="button" data-slot="2">2</button>
+            <button type="button" data-slot="3">3</button>
+            <button type="button" data-slot="4">4</button>
+            <button type="button" data-slot="5">5</button>
+            <button type="button" data-slot="6">6</button>
           </div>
           <div class="slot-hint" id="slotHint"></div>
         </div>
         <div class="controls-row">
           <div class="seg" id="phaseSeg">
-            <button data-phase="early" class="active">선픽 1~2</button>
-            <button data-phase="mid">일반 3~4</button>
-            <button data-phase="late">막픽 5~6</button>
+            <button type="button" data-phase="early" class="active">선픽 1~2</button>
+            <button type="button" data-phase="mid">일반 3~4</button>
+            <button type="button" data-phase="late">막픽 5~6</button>
           </div>
         </div>
 
@@ -972,7 +1001,7 @@
   <div class="modal">
     <div class="modal-head">
       <h2 id="modalTitle">브롤러 선택</h2>
-      <button class="btn-reset" id="btnCloseModal">닫기</button>
+      <button type="button" class="btn-reset" id="btnCloseModal">닫기</button>
     </div>
     <input type="text" class="search-input" id="searchInput" placeholder="이름 검색 (예: 미스터P, 에드거, Chuck, Nori...)">
     <div class="seg" id="sortSeg" role="tablist" aria-label="정렬">

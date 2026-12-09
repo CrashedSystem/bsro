@@ -72,6 +72,89 @@
   // opts.terrain 이 켜졌을 때만 더해지고, 옵션 없는 경로(Android parity)는 그대로다.
   var TERRAIN_W = { scale: 0.8, cap: 4, minTags: 3, show: 0.5 };
 
+  // ── 플레이스타일 팁(맵별 · 모드별) ───────────────────────────────────────
+  // 예전에는 meta.json 의 style 한 줄(모드 무관)을 그대로 보여 줬다. 그래서 젬 그랩
+  // 맵에서 "금고"(하이스트)·"골대"(브롤 볼)가 섞여 나왔다. 이제 팁은 **지금 고른 맵**에서
+  // 계산한다: 모드 규칙 + 그 맵의 전술 + 브롤러 역할·지형 적성 + 밴픽 문맥.
+  //   1) MODE_RULE : 모드 이름 (팁 머리에 붙어 어느 모드 팁인지 화면에서 바로 보인다)
+  //   2) MODE_FORBID: 타 모드 전용 낱말 — style 에서 이 말이 걸리면 그 문장은 버린다
+  //   3) MAP_TACTIC: 24맵 각각의 전술 한 줄 (desc·tags 를 근거로 쓴 운영 지침)
+  //   4) ROLE_DUTY / TAG_ACTION: 역할·지형별 행동 — 7×7 조합으로 맵마다 다른 문장이 된다
+  var MODE_RULE = {
+    gem:     { ko: '젬 그랩', rule: '보석 10개를 쥐고 15초 버티면 승리' },
+    heist:   { ko: '하이스트', rule: '상대 금고를 먼저 부수면 승리' },
+    bounty:  { ko: '바운티', rule: '별 점수로 우세를 만들면 승리' },
+    ball:    { ko: '브롤 볼', rule: '상대 골대에 골을 먼저 넣으면 승리' },
+    hotzone: { ko: '핫 존', rule: '거점 점령 시간을 먼저 채우면 승리' },
+    ko:      { ko: '녹아웃', rule: '상대를 먼저 전멸시키면 라운드 승' }
+  };
+  // 타 모드 전용 낱말. 이 낱말이 들어간 문장은 그 모드 팁에서 쓰지 않는다.
+  var MODE_FORBID = {
+    gem:     ['금고', '세이프', '골대', '골을 넣', '현상금', '별을', '녹아웃', '핫 존', '거점'],
+    heist:   ['보석', '젬', '골대', '골을 넣', '현상금', '별을', '녹아웃', '핫 존', '거점'],
+    bounty:  ['금고', '보석', '젬', '골대', '골을 넣', '녹아웃', '핫 존', '거점'],
+    ball:    ['금고', '보석', '젬', '현상금', '별을', '녹아웃', '핫 존', '거점'],
+    hotzone: ['금고', '보석', '젬', '골대', '골을 넣', '현상금', '별을', '녹아웃'],
+    ko:      ['금고', '보석', '젬', '골대', '골을 넣', '현상금', '별을', '핫 존', '거점']
+  };
+  // 24맵 전술 한 줄 — data/meta.json 의 desc(그 맵의 실측 성격) + tags 를 근거로 쓴 운영 지침.
+  // 키가 없으면 모드 기본 문장으로 떨어진다(테스트가 24개 전부 있는지 본다).
+  var MAP_TACTIC = {
+    'double-swoosh': '초반에 좌우 큰 부쉬를 먼저 밟아 시야를 먹고, 10보석을 쥐면 중앙에서 한 칸 물러나 버티세요.',
+    'gem-fort': '중앙 통로가 좁으니 벽 뒤에서 라인을 세우고, 상대가 뭉칠 때 광역으로 통로를 밀어내세요.',
+    'hard-rock-mine': '중앙 보석 시야를 먼저 잡고, 양 사이드 부쉬는 정찰로 비워 기습을 미리 끊으세요.',
+    'undermine': '사선 벽 각도가 승부처입니다 — 벽을 끼고 각을 재고 설치물로 중앙 접근로를 묶으세요.',
+    'bridge-too-far': '3갈래 일자 라인이라 한 라인만 뚫려도 금고 앞이 열립니다 — 사이드로 돌아 들어가세요.',
+    'hot-potato': '벽과 부쉬가 많아 금고까지 붙기 쉽습니다 — 기동으로 붙어 근거리 폭딜을 넣고 빠지세요.',
+    'kaboom-canyon': '중앙 개활지에서 화력전을 걸면서 사이드 돌파를 계속 흔들어 수비 시선을 나누세요.',
+    'safe-zone': '금고가 열려 있어 장거리 딜이 그대로 들어갑니다 — 사거리 우위로 금고를 계속 긁으세요.',
+    'dry-season': '벽과 개활지가 섞여 있으니 벽 뒤 포킹으로 점수를 쌓고, 유리할 때만 각을 여세요.',
+    'hideout': '원거리 대치가 길어지니 별 손해를 안 보는 선에서 사거리 우위를 지키고 기습 각만 끊으세요.',
+    'layer-cake': '격자 벽이 많아 벽 너머 견제와 벽 관통이 값을 합니다 — 벽 낀 각으로 일방 딜을 넣으세요.',
+    'shooting-star': '완전 개활지 장거리전이라 먼저 각을 잡은 쪽이 이깁니다 — 사거리 밖에서 긁으세요.',
+    'center-stage': '중앙 부쉬를 먼저 차지해 힘싸움을 이기고, 이길 때만 공을 밀고 나가세요.',
+    'pinball-dreams': '벽 반사각이 승부처입니다 — 벽을 맞혀 우회 슛 각을 만들고 골대 앞 벽을 먼저 걷어내세요.',
+    'sneaky-fields': '양쪽 풀숲이 길어 기습 각이 많습니다 — 후방 부쉬를 체크하며 공을 안전하게 돌리세요.',
+    'triple-dribble': '골대 앞 벽이 단단하니 벽을 부수거나 넘겨서 마무리하고, 라인전에서 먼저 밀어내세요.',
+    'dueling-beetles': '중앙 단일 거점으로 진입로가 좁습니다 — 거점 앞을 선점하고 상대 진입을 광역으로 끊으세요.',
+    'open-business': '거점은 벽으로 막혀 있고 접근로가 열려 있습니다 — 벽 뒤에서 긁고 탱커가 몸으로 자리를 잡으세요.',
+    'parallel-plays': '두 거점을 나눠 먹는 싸움입니다 — 한 곳은 버티고 한 곳은 수적으로 밀어 점유를 누적하세요.',
+    'ring-of-fire': '중앙 거점이 뚫려 있어 광역 장악이 전부입니다 — 밖에서 긁다가 각이 서면 한꺼번에 들어가세요.',
+    'belles-rock': '벽 뒤 포킹으로 한 명을 따고, 막판 독구름에서는 먼저 자리를 잡은 쪽이 이깁니다.',
+    'flaring-phoenix': '중앙 부쉬와 벽에서 암살 각이 나옵니다 — 각을 지키다 한 명만 따도 라운드가 끝납니다.',
+    'new-horizons': '긴 사선과 벽 엄폐가 같이 있어 벽을 끼고 일방 딜을 넣는 쪽이 유리합니다.',
+    'out-in-the-open': '완전 개활지라 사거리와 한 방이 전부입니다 — 먼저 맞지 말고 사거리 밖에서 각을 만드세요.'
+  };
+  // 모드 기본 문장(MAP_TACTIC 이 없을 때만)
+  var MODE_TACTIC = {
+    gem: '보석을 먼저 쥔 쪽을 지키고, 10보석이 되면 싸움을 피해 한 칸 물러나세요.',
+    heist: '금고 딜과 견제를 나눠 맡고, 한 라인이 뚫리면 바로 금고로 붙으세요.',
+    bounty: '별을 잃지 않는 싸움을 먼저 하고, 유리할 때만 각을 여세요.',
+    ball: '공을 뺏긴 직후 3초가 가장 위험합니다 — 후방 커버를 먼저 세우세요.',
+    hotzone: '거점 안에 오래 서 있는 쪽이 지면, 밖에서 긁다가 한꺼번에 들어가세요.',
+    ko: '한 명만 따도 라운드가 끝납니다 — 각을 지키고 먼저 나가지 마세요.'
+  };
+  // 역할별 임무
+  var ROLE_DUTY = {
+    '탱커': '앞라인을 세워 아군 사거리를 확보하고, 들어갈 타이밍은 아군 각이 설 때만 잡으세요.',
+    '대미지 딜러': '라인을 지키며 지속 딜로 상대 체력을 깎아 진입 각을 만들어 주세요.',
+    '어쌔신': '정면 교전 대신 측면에서 합류해 상대 후방 한 명을 끊는 데 집중하세요.',
+    '컨트롤러': '설치물·광역으로 상대 동선을 묶어 목표 지점 접근로를 미리 잠그세요.',
+    '마크스맨': '사거리 우위를 지키며 각이 열린 순간에만 한 발씩 정확히 넣으세요.',
+    '아틸러리': '벽 너머에서 일방 딜을 넣어 상대를 강제로 움직이게 만드세요.',
+    '서포터': '힐·버프 타이밍을 아군 킬각에 맞추고 혼자 앞서지 마세요.'
+  };
+  // 지형별 행동 — 맵 tags(부쉬·벽·개활지…)에 따라 달라진다.
+  var TAG_ACTION = {
+    bush: '부쉬가 많은 맵이니 부쉬 안 시야를 먼저 확인하고 나올 타이밍을 아껴 쓰세요.',
+    walled: '벽이 많은 맵이니 벽을 끼고 각을 재고 벽 관통·반사 각을 활용하세요.',
+    open: '개활지라 먼저 몸을 내밀면 손해입니다 — 사거리 밖에서 각을 만드세요.',
+    tank: '좁은 진입로에서 근접 힘싸움이 나니 뭉치지 말고 한 명씩 끊으세요.',
+    sniper: '장거리 견제가 핵심이라 시야가 트인 라인을 먼저 잡고 엄폐를 끼고 쏘세요.',
+    midrange: '중근거리 교전이 잦으니 사거리 경계에서 한 발 앞서 들어가세요.',
+    heist_dps: '고정 목표물이 있는 맵이니 금고 딜과 견제를 동시에 하세요.'
+  };
+
   // ── 데이터 준비 ─────────────────────────────────────────────────────────
   // meta.json → 계산에 바로 쓰는 형태로 인덱싱한다. 원본은 건드리지 않는다.
   function buildModel(meta) {
@@ -378,7 +461,9 @@
 
     return {
       id: b.id, score: score, reasons: unique(reasons), warns: unique(warns),
-      tactic: tactic, stat: st,
+      // tactic 은 1.0.0 사양(Android Engine.kt parity) 그대로 두고,
+      // 화면에는 맵·모드 맞춤 tip 을 쓴다.
+      tactic: tactic, tip: tipFor(model, b, mapId, state), stat: st,
       fitPct: fitPct(score)
     };
   }
@@ -410,6 +495,52 @@
     return (m ? m.bans : []).slice(0, limit || 4);
   }
 
+  // ── 플레이스타일 팁 계산 ─────────────────────────────────────────────────
+  // 브롤러 style(모드 무관 한 줄)을 **지금 맵의 모드**에 맞게 걸러 쓰고, 걸리면
+  // 역할·지형 기반 문장으로 새로 만든다. 결과는 항상 "모드 · 맵" 이름으로 시작해서
+  // 화면만 봐도 어느 맵 팁인지 알 수 있다.
+  function modeOf(model, mapId) {
+    var m = model.mapById[mapId];
+    return (m && m.mode) || 'gem';
+  }
+  // text 가 mode 의 타 모드 낱말을 쓰는지 — 걸린 낱말을 돌려준다(없으면 '').
+  function modeLeak(text, mode) {
+    var f = MODE_FORBID[mode] || [], s = String(text || '');
+    for (var i = 0; i < f.length; i++) { if (s.indexOf(f[i]) !== -1) return f[i]; }
+    return '';
+  }
+  // style 을 문장(clause) 단위로 걸러 쓴다 — 타 모드 낱말이 든 문장만 버리고,
+  // 남은 문장이 문장꾼으로 끝나지 않으면 통째로 버린다(어색한 반토막 방지).
+  // 타 모드 낱말이 하나라도 걸리면 통째로 버린다 — 반토막 문장을 보여 주면
+  // "성의없는 팁"이 되기 때문이다. 버린 자리는 역할·지형 문장이 채운다.
+  function styleSafe(style, mode) {
+    var s = String(style || '').trim();
+    if (!s) return '';
+    return modeLeak(s, mode) ? '' : s;
+  }
+  function roleTagLine(b, mp) {
+    var role = b.role || '';
+    var duty = ROLE_DUTY[role] || '';
+    var tags = (mp && mp.tags) || [], act = '';
+    for (var i = 0; i < tags.length; i++) {
+      if (TAG_ACTION[tags[i]]) { act = TAG_ACTION[tags[i]]; break; }
+    }
+    return b.ko + ' 픽 — ' + duty + (act ? ' ' + act : '');
+  }
+  // 맵·모드·역할·지형·밴픽 문맥을 모두 넣은 한 문단 팁.
+  function tipFor(model, b, mapId, state) {
+    if (!b) return '';
+    var mp = model.mapById[mapId] || model.maps[0];
+    var mode = (mp && mp.mode) || 'gem';
+    var head = (MODE_RULE[mode] ? MODE_RULE[mode].ko : mode) + ' · ' + (mp ? mp.ko : mapId);
+    var tact = (mp && MAP_TACTIC[mp.id]) || MODE_TACTIC[mode] || '';
+    var body = styleSafe(b.style, mode) || roleTagLine(b, mp);
+    var countered = ((state && state.enemies) || []).filter(function (eid) { return includes(b.beats, eid); })
+      .map(function (eid) { return model.byId[eid] && model.byId[eid].ko; }).filter(Boolean);
+    if (countered.length) body = '상대 ' + countered.join('·') + ' 담당: ' + body;
+    return (head + ' — ' + tact + ' ' + body).replace(/\s+/g, ' ').trim();
+  }
+
   // ── 유틸 ────────────────────────────────────────────────────────────────
   function includes(arr, v) { return !!(arr && arr.indexOf(v) !== -1); }
   function unique(arr) { var out = []; arr.forEach(function (x) { if (out.indexOf(x) === -1) out.push(x); }); return out; }
@@ -422,12 +553,21 @@
   function signPct(v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + '%p'; }
 
   return {
-    VERSION: '1.2.0',
+    VERSION: '1.3.0',
     WEIGHTS: WEIGHTS,
     PHASE_W: PHASE_W,
     TERRAIN: TERRAIN,
     TERRAIN_W: TERRAIN_W,
     terrainInfo: terrainInfo,
+    tipFor: tipFor,
+    modeLeak: modeLeak,
+    styleSafe: styleSafe,
+    MODE_RULE: MODE_RULE,
+    MODE_FORBID: MODE_FORBID,
+    MAP_TACTIC: MAP_TACTIC,
+    MODE_TACTIC: MODE_TACTIC,
+    ROLE_DUTY: ROLE_DUTY,
+    TAG_ACTION: TAG_ACTION,
     terrainFit: terrainFit,
     buildModel: buildModel,
     smoothed: smoothed,

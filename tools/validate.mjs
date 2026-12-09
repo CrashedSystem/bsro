@@ -208,6 +208,38 @@ ok(!/power11\s*:/.test(appAndEngine) && !/\bACCOUNT\s*=/.test(appAndEngine),
   '계정/11렙 프리셋이 코드에 내장돼 있음');
 ok(/localStorage\.getItem\(LS\.tag\) \|\| ''/.test(read('app.js')), '태그 기본값이 비어 있지 않음');
 
+// ── 2026-12-10 긴급 수정: 스크롤 튐 · 소프트웨어 키보드 · 맵별 팁 ─────────
+// 증상: "버튼 하나 누를 때마다 위로 튀고, 키보드 올라오면 개판" / "젬 그랩인데
+// 하이스트 팁(금고)". 동작은 test-web(jsdom)과 test-mobile(진짜 크로미움)이 본다.
+// 여기서는 코드가 실제로 그 구조를 갖고 있는지만 본다.
+ok(/function captureScroll/.test(app) && /function restoreScroll/.test(app),
+  'app.js 에 렌더 전/후 스크롤 보존 없음(버튼마다 화면 튐)');
+ok(!/act\.scrollIntoView|\.scrollIntoView\(\{ block: 'nearest', inline: 'nearest' \}\)/.test(app),
+  'app.js 가 맵 버튼에 scrollIntoView 를 써서 페이지까지 굴림');
+ok(/function inputFocused/.test(app) && /pendingCompact/.test(app),
+  'app.js 에 입력(키보드) 중 레이아웃 재판정 잠금 없음');
+ok(/visualViewport/.test(app) && /--vvh/.test(app),
+  'app.js 가 visualViewport 로 --vvh 를 갱신하지 않음');
+ok(/function renderModalList/.test(app) && /function renderModalControls/.test(app),
+  '검색 입력과 목록 갱신이 분리되지 않음(검색창 innerHTML 재생성 위험)');
+ok(/interactive-widget=resizes-content/.test(html), 'viewport meta 에 interactive-widget 없음');
+ok(/body\.kb-open \.modal/.test(html) && /--vvh/.test(html), 'index.html 에 키보드(kb-open) 모달 규칙 없음');
+ok(/overscroll-behavior/.test(html), 'index.html 에 overscroll-behavior 없음(배경 스크롤 튐)');
+ok(!/<button(?![^>]*type=)/.test(html), 'index.html 에 type 없는 <button> 이 있음');
+ok(/font-family/.test(html) && !/height:\s*100dvh/.test(html.replace(/min-height:\s*100dvh/g, '')),
+  'index.html 이 100dvh 로 높이를 고정해 키보드에서 찌그러짐');
+// 맵별 팁: 24맵 전부 문장이 있고, 화면은 engine 의 tip 을 그린다.
+const mapIds = meta.maps.map(m => m.id);
+const tacticBlock = (engineSrc.match(/var MAP_TACTIC = \{([\s\S]*?)\n  \};/) || [])[1] || '';
+const missingTactic = mapIds.filter(id => !new RegExp("'" + id + "'\\s*:").test(tacticBlock));
+ok(!missingTactic.length, `MAP_TACTIC 에 없는 맵: ${missingTactic.join(',')}`);
+ok(/var MODE_FORBID = \{/.test(engineSrc) && /function tipFor/.test(engineSrc) && /function modeLeak/.test(engineSrc),
+  'engine.js 에 모드 금지어·맵별 팁 계산 없음');
+ok(/tipFor\(model, b, mapId, state\)/.test(engineSrc) && /tip:\s*tipFor\(/.test(engineSrc),
+  'engine.js 가 추천 결과에 맵별 tip 을 넣지 않음');
+ok(/item\.tip \|\| item\.tactic/.test(app), 'app.js 가 화면에 맵별 tip 을 쓰지 않음');
+ok(/플레이스타일 제안 · \$\{esc\(cur\.ko\)\}/.test(app), '추천 카드 제목에 지금 맵 이름이 없음');
+
 if (errs.length) {
   console.error('검증 실패', errs.length, '건');
   errs.slice(0, 30).forEach(e => console.error('  -', e));

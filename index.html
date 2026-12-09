@@ -619,6 +619,15 @@
   body.compact .pool-actions { flex-wrap: nowrap; gap: 4px; }
   body.compact .pool-actions .btn-reset { padding: 3px 6px; font-size: 10px; white-space: nowrap; }
   body.compact .hint-bar { display: none; }
+  /* 스텝 카드가 화면 높이 안에 들어오게: 보조 설명·표본줄·그리드 승률숫자·2·3순위 빌드는 접는다 */
+  body.compact .sec-sub { display: none; }
+  body.compact .mi-sample { display: none; }
+  body.compact .mj-w { display: none; }
+  body.compact .card { padding: 6px; }
+  body.compact .sec-head { margin-bottom: 4px; }
+  body.compact .rec-card:not(.top1) .build-row,
+  body.compact .rec-card:not(.top1) .playstyle-box { display: none; }
+  body.compact .trio-box { display: none; }
 
   @media (max-width: 420px) {
     .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
@@ -682,8 +691,8 @@
     </div>
     <div class="pool-line" id="poolLine"></div>
     <div class="pool-actions">
-      <button class="btn-reset" id="btnTagPanel">태그로 갱신</button>
-      <button class="btn-reset" id="btnPoolEdit">11렙 풀 편집 (<span id="poolCount">0</span>)</button>
+      <button class="btn-reset" id="btnTagPanel">태그</button>
+      <button class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
     </div>
     <div class="pool-panel" id="poolPanel" style="display:none;">
       <div class="panel-grid">

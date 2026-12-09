@@ -391,7 +391,7 @@
     const fact = $('factLine');
     if (!best) {
       fact.innerHTML = mine && state.pool.length === 0
-        ? `<div>내 11렙 풀이 비어 있습니다. 위 <b>태그로 갱신</b>으로 불러오거나 <b>11렙 풀 편집</b>에서 체크하세요.</div>`
+        ? `<div>내 11렙 풀이 비어 있습니다. 위 <b>태그</b>로 불러오거나 <b>풀 편집</b>에서 체크하세요.</div>`
         : `<div>이 맵·상황에 남은 픽이 없습니다. 밴/픽을 지우거나 <b>전체 109종</b>으로 바꿔 보세요.</div>`;
     } else {
       const st = best.stat;

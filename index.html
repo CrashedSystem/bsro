@@ -484,7 +484,9 @@
   body.compact .sec-title { font-size: 13px; }
   body.compact .sec-sub { font-size: 10.5px; }
   body.compact .pool-line { display: none; }
-  /* 260px 폭에서 '전체/내 11렙' 세그가 카드 밖으로 삐져나오지 않게 폭을 나눠 갖는다 */
+  /* 260px 폭에서 '전체/내 11렙' 세그가 카드 밖으로 삐져나오지 않게: 제목과 세그를 위아래로 */
+  body.compact .pool-head { flex-direction: column; align-items: stretch; gap: 6px; }
+  body.compact .pool-head .seg { align-self: stretch; }
   body.compact #poolSeg { width: 100%; }
   body.compact #poolSeg button { flex: 1 1 0; padding: 4px 4px; font-size: 11px; text-align: center; }
   body.compact .mode-tabs { margin-bottom: 6px; padding-bottom: 2px; }
@@ -559,7 +561,8 @@
     h1 { font-size: 12.5px; }
     .rec-role { display: none; }
     .rec-name { font-size: 14px; }
-    .pool-head { flex-wrap: wrap; }
+    .pool-head { flex-direction: column; align-items: stretch; gap: 6px; }
+    .pool-head .seg { align-self: stretch; }
     #poolSeg { width: 100%; }
     #poolSeg button { flex: 1 1 0; padding: 4px 4px; font-size: 11px; text-align: center; }
     .controls-row .seg { flex: 1 1 100%; }

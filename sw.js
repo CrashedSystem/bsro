@@ -11,7 +11,7 @@
  * JS/CSS 를 cache-first 로 두면 sw.js 자체가 안 바뀌는 한 영원히 옛 파일이 나간다.
  * 작은 파일이라 network-first 로 두고, 끊겼을 때만 캐시로 떨어진다.
  */
-const VERSION = 'bsro-v2';
+const VERSION = 'bsro-v3';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -64,7 +64,9 @@ async function networkFirst(request) {
 
 async function navigationFirst(request) {
   try {
-    const fresh = await fetch(request);
+    // cache: 'reload' — GitHub Pages 가 HTML 에 max-age=600 을 주므로, 기본 fetch 는
+    // 최대 10분 묵은 HTML 을 돌려준다. 배포가 바로 닿게 HTTP 캐시를 건너뛴다.
+    const fresh = await fetch(request, { cache: 'reload' });
     if (fresh && fresh.ok) {
       const cache = await caches.open(SHELL);
       cache.put('./index.html', fresh.clone());
@@ -82,7 +84,7 @@ async function navigationFirst(request) {
 async function codeFirst(request) {
   const cache = await caches.open(RUNTIME);
   try {
-    const fresh = await fetch(request);
+    const fresh = await fetch(request, { cache: 'reload' });
     if (fresh && fresh.ok) cache.put(request, fresh.clone());
     return fresh;
   } catch (err) {

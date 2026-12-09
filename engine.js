@@ -9,6 +9,10 @@
  *
  * 데이터는 코드에 없다. buildMeta()가 만든 meta.json 하나만 입력으로 받는다.
  * 필드 정의는 docs/meta.schema.md 참고.
+ *
+ * 호환성 원칙: recommend(model, state, limit) 처럼 **옵션 없이** 부르면 1.0.0 과 점수가
+ * 완전히 같다(Android Engine.kt parity 기준). 픽 순서 가중치(phase)·11렙 풀(poolIds)은
+ * 네 번째 인자 opts 로만 켜진다.
  * ==ENGINE-CORE-END== */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -25,7 +29,7 @@
     thinSets: 300,         // 이 표본 미만이면
     thinPenalty: 10,       // 감점
     top1: 5, top2to3: 3, top4plus: 1,   // 이 맵 상위 픽 가점
-    earlySafe: 9, earlyUnsafe: -8,       // 선픽 안전도
+    earlySafe: 9, earlyUnsafe: -8,       // 선픽 안전도 (옵션 없는 기본 경로)
     lateCounter: 4,                      // 후픽에서 비안전 픽이 상대를 카운터할 여지
     hardCounter: 17,                      // 상대를 내가 카운터
     counteredBy: 19,                      // 상대에게 내가 약함(감점)
@@ -34,6 +38,21 @@
     roleFill: 4,                          // 아군이 없는 역할을 채울 때
     fitBase: 52, fitScale: 0.42, fitMax: 99  // 표시용 추천도 %
   };
+
+  // ── 픽 순서(선픽/일반/막픽) 가중치 ────────────────────────────────────────
+  // feat/11lv-pool 에서 24맵 × 상황 시뮬레이션으로 검증한 값(work/brawl-draft).
+  //   선픽: 맞카운터 당하는 위험(loses)을 크게, 카운터 가점(beats)은 약하게 → 맵 승률 싸움
+  //   막픽: 카운터 가점·아군 시너지를 키우고, 물려도 되는 픽(unsafe)에 가점
+  // opts.phase 로 넘겼을 때만 쓰인다. 안 넘기면 위 WEIGHTS 의 기본 경로 그대로.
+  var PHASE_W = {
+    early: { safe: 11, unsafe: -13, beats: 0.55, loses: 1.35, synergy: 0.6, unsafeNoEnemy: 0 },
+    mid:   { safe: 4,  unsafe: -3,  beats: 1.00, loses: 1.00, synergy: 1.0, unsafeNoEnemy: 0 },
+    late:  { safe: -2, unsafe: 6,   beats: 1.45, loses: 0.80, synergy: 1.35, unsafeNoEnemy: 3 }
+  };
+  // 카운터 적중 순서별 가중치(첫 명중 100% · 둘째 60% · 셋째 40%)
+  var COUNTER_FALLOFF = [1, 0.6, 0.4];
+  // 밴 후보 최소 표본(세트). 이보다 적으면 "잘 나와서 자를 만한 픽"이라 보기 어렵다.
+  var BAN_MIN_SETS = 1000;
 
   // ── 데이터 준비 ─────────────────────────────────────────────────────────
   // meta.json → 계산에 바로 쓰는 형태로 인덱싱한다. 원본은 건드리지 않는다.
@@ -132,13 +151,40 @@
     return pool.slice(0, 4).map(function (r) { return r.id; });
   }
 
+  // ── 맵별 밴 후보 ─────────────────────────────────────────────────────────
+  // "잘 나오면서(픽률) 잘 이기는(승률)" 픽을 자르는 게 이득이다.
+  //   픽률 = 그 브롤러가 뽑힌 세트 수 / 그 맵 전체 세트 수(양 팀 6픽 합계 ÷ 6)
+  //   점수 = (보정 승률 - 50) × 픽률 — 둘 중 하나라도 납작하면 밴 값어치가 없다.
+  // opts 없이 부르는 기존 recommendBans 는 그대로 두고, 이건 UI 의 밴 TOP 3 용이다.
+  function banCandidates(model, mapId, n) {
+    var st = model.stats[mapId];
+    if (!st) return [];
+    var ids = model_ids(st), total = 0, i;
+    for (i = 0; i < ids.length; i++) total += (st[ids[i]].sets || 0);
+    var teams = total / 6;
+    var rows = [];
+    for (i = 0; i < ids.length; i++) {
+      var id = ids[i], s = st[id];
+      var share = teams > 0 ? (s.sets / teams) * 100 : 0;
+      rows.push({ id: id, wr: s.sm, share: share, sets: s.sets, score: (s.sm - 50) * share });
+    }
+    rows.sort(function (a, b) { return b.score - a.score; });
+    var want = n || 3;
+    var pool = rows.filter(function (r) { return r.sets >= BAN_MIN_SETS && r.wr > 50; });
+    if (pool.length < want) pool = rows.filter(function (r) { return r.sets >= 300 && r.wr > 50; });
+    if (pool.length < want) pool = rows.filter(function (r) { return r.wr > 50; });
+    return pool.slice(0, want);
+  }
+
   // ── 추천 점수 ───────────────────────────────────────────────────────────
   // state = { mapId, turn: 'early'|'late', bans:[], allies:[], enemies:[] }
-  function scoreBrawler(model, b, mapId, state) {
+  // opts  = { phase: 'early'|'mid'|'late', poolIds: [id...] }  ← 없으면 1.0.0 동작
+  function scoreBrawler(model, b, mapId, state, opts) {
     var W = WEIGHTS;
     var curMap = model.mapById[mapId] || model.maps[0];
     var st = mapWrOf(model, b.id, curMap.id);
     var reasons = [], warns = [], score;
+    var pw = (opts && opts.phase) ? (PHASE_W[opts.phase] || null) : null;
 
     if (st && st.sets > 0) {
       score = (st.sm - 50) * W.mapWr;
@@ -157,24 +203,48 @@
     else if (topIdx > 0 && topIdx < 3) { score += W.top2to3; reasons.push('이 맵 상위 메타픽'); }
     else if (topIdx >= 3) { score += W.top4plus; }
 
-    if (state.turn === 'early') {
+    if (pw) {
+      // 픽 순서별 경로 (선픽·일반·막픽)
+      if (b.safe) {
+        score += pw.safe;
+        if (pw.safe >= 9) reasons.push('선픽 안정감 높음');
+      } else {
+        score += pw.unsafe;
+        if (pw.unsafe <= -8) warns.push('선픽 시 카운터 주의');
+        if ((state.enemies || []).length === 0) score += pw.unsafeNoEnemy;
+      }
+    } else if (state.turn === 'early') {
       if (b.safe) { score += W.earlySafe; reasons.push('선픽 안정감 높음'); }
       else { score += W.earlyUnsafe; warns.push('선픽 시 카운터 주의'); }
     } else if (!b.safe && state.enemies.length > 0) {
       score += W.lateCounter;
     }
 
+    // 상성: 상대에게 강하면 +, 약하면 −. phase 경로에서는 픽 순서 배율과
+    // "한 픽이 여러 명을 카운터"하는 과대평가를 막는 적중 순서 감쇠를 함께 적용한다.
+    var hitIdx = 0;
     (state.enemies || []).forEach(function (eid) {
       var eb = model.byId[eid];
       if (!eb) return;
-      if (includes(b.beats, eid)) { score += W.hardCounter; reasons.push(eb.ko + ' 하드 카운터'); }
-      if (includes(b.loses, eid)) { score -= W.counteredBy; warns.push(eb.ko + ' 상성 불리'); }
+      if (includes(b.beats, eid)) {
+        var gain = W.hardCounter;
+        if (pw) {
+          gain = W.hardCounter * pw.beats * COUNTER_FALLOFF[Math.min(hitIdx, COUNTER_FALLOFF.length - 1)];
+          hitIdx++;
+        }
+        score += gain;
+        reasons.push(eb.ko + ' 하드 카운터');
+      }
+      if (includes(b.loses, eid)) {
+        score -= pw ? (W.counteredBy * pw.loses) : W.counteredBy;
+        warns.push(eb.ko + ' 상성 불리');
+      }
     });
 
     if (curMap.trio.indexOf(b.id) !== -1) {
       var allyInTrio = (state.allies || []).filter(function (aid) { return curMap.trio.indexOf(aid) !== -1; }).length;
       if (allyInTrio > 0) {
-        score += W.synergyPerAlly * allyInTrio;
+        score += W.synergyPerAlly * (pw ? pw.synergy : 1) * allyInTrio;
         reasons.push('추천 3인 조합과 시너지');
       }
     }
@@ -206,11 +276,18 @@
     return Math.min(WEIGHTS.fitMax, Math.max(WEIGHTS.fitBase, Math.round(WEIGHTS.fitBase + score * WEIGHTS.fitScale)));
   }
 
-  function recommend(model, state, limit) {
+  // opts.poolIds 를 주면 그 안의 브롤러만 후보로 남는다(10렙 이하·미보유는 점수 계산 전에 제외).
+  // 옵션이 없으면 지금까지처럼 109종 전체가 후보 — 기존 호출부/앱과 100% 같은 결과.
+  function recommend(model, state, limit, opts) {
     var used = {};
     (state.bans || []).concat(state.allies || [], state.enemies || []).forEach(function (id) { used[id] = 1; });
-    return model.brawlers.filter(function (b) { return !used[b.id]; })
-      .map(function (b) { return scoreBrawler(model, b, state.mapId, state); })
+    var pool = (opts && Array.isArray(opts.poolIds)) ? toSet(opts.poolIds) : null;
+    return model.brawlers.filter(function (b) {
+      if (used[b.id]) return false;
+      if (pool && !pool[b.id]) return false;
+      return true;
+    })
+      .map(function (b) { return scoreBrawler(model, b, state.mapId, state, opts); })
       .sort(function (a, b) { return b.score - a.score; })
       .slice(0, limit || 3);
   }
@@ -224,6 +301,7 @@
   // ── 유틸 ────────────────────────────────────────────────────────────────
   function includes(arr, v) { return !!(arr && arr.indexOf(v) !== -1); }
   function unique(arr) { var out = []; arr.forEach(function (x) { if (out.indexOf(x) === -1) out.push(x); }); return out; }
+  function toSet(arr) { var o = {}; arr.forEach(function (x) { o[x] = 1; }); return o; }
   function fmtSets(n) {
     if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '만판';
     if (n >= 1000) return Math.round(n / 1000) + '천판';
@@ -231,14 +309,16 @@
   }
 
   return {
-    VERSION: '1.0.0',
+    VERSION: '1.1.0',
     WEIGHTS: WEIGHTS,
+    PHASE_W: PHASE_W,
     buildModel: buildModel,
     smoothed: smoothed,
     mapWrOf: mapWrOf,
     scoreBrawler: scoreBrawler,
     recommend: recommend,
     recommendBans: recommendBans,
+    banCandidates: banCandidates,
     fmtSets: fmtSets
   };
 });

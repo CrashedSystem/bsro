@@ -54,6 +54,81 @@ const extra = fs.readdirSync(portraitDir).filter(f => f.endsWith('.png') &&
   !meta.brawlers.some(b => `${b.officialId}.png` === f));
 if (extra.length) console.log('참고: 로스터에 없는 초상화 파일', extra.length, '개');
 
+// ── PWA / 공개 웹 불변 조건 ───────────────────────────────────────────────
+// 이 사이트는 GitHub Pages(/bsro/)와 라즈베리파이(/bsro/) 두 서브패스에서 같은 파일로 돈다.
+// 그래서 ① 모든 경로는 상대 경로 ② 개인 계정 흔적 없음 ③ PWA 필수 파일이 실제로 있는지 본다.
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+const manifestPath = path.join(ROOT, 'manifest.webmanifest');
+ok(fs.existsSync(manifestPath), 'manifest.webmanifest 없음');
+if (fs.existsSync(manifestPath)) {
+  let mf = null;
+  try { mf = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch (e) { ok(false, 'manifest.webmanifest JSON 오류: ' + e.message); }
+  if (mf) {
+    ok(mf.short_name === 'bsro', 'manifest short_name != bsro');
+    ok(mf.start_url === './', 'manifest start_url != "./"');
+    ok(mf.scope === './', 'manifest scope != "./"');
+    ok(mf.display === 'standalone', 'manifest display != standalone');
+    ok(mf.theme_color === '#0f131a' && mf.background_color === '#0f131a', 'manifest 색상 != #0f131a');
+    ok(Array.isArray(mf.icons) && mf.icons.length >= 2, 'manifest icons 부족');
+    for (const ic of mf.icons || []) {
+      ok(!String(ic.src).startsWith('/'), `manifest 아이콘 절대 경로: ${ic.src}`);
+      ok(fs.existsSync(path.join(ROOT, ic.src)), `manifest 아이콘 파일 없음: ${ic.src}`);
+    }
+  }
+}
+
+// PNG 헤더(IHDR)에서 실제 크기 확인 — sizes 문자열만 믿지 않는다
+function pngSize(file) {
+  const b = fs.readFileSync(file);
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47) return null;
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+for (const [file, want] of [['assets/icon-192.png', 192], ['assets/icon-512.png', 512]]) {
+  const f = path.join(ROOT, file);
+  ok(fs.existsSync(f), `${file} 없음`);
+  if (fs.existsSync(f)) {
+    const s = pngSize(f);
+    ok(!!s && s.w === want && s.h === want, `${file} 크기 ${s ? s.w + 'x' + s.h : '?'} (${want}x${want} 기대)`);
+  }
+}
+
+// sw.js: 상대 경로 프리캐시 + meta.json network-first
+ok(fs.existsSync(path.join(ROOT, 'sw.js')), 'sw.js 없음');
+if (fs.existsSync(path.join(ROOT, 'sw.js'))) {
+  const sw = read('sw.js');
+  ok(/PRECACHE/.test(sw) && /'\.\/index\.html'/.test(sw), 'sw.js 프리캐시 목록이 상대 경로가 아님');
+  ok(/data\/meta\.json/.test(sw), 'sw.js 가 data/meta.json 을 다루지 않음');
+  // pathname.endsWith('/data/meta.json') 처럼 URL 판별용 문자열은 리소스 경로가 아니다
+  const swPaths = sw.replace(/endsWith\(\s*'[^']*'\s*\)/g, 'endsWith(url)');
+  ok(!/['"]\/(index|app|engine|assets|data)\b/.test(swPaths), 'sw.js 에 절대 경로가 있음');
+}
+
+// index.html: PWA 연결 + 상대 경로
+const html = read('index.html');
+ok(/rel="manifest" href="manifest\.webmanifest"/.test(html), 'index.html 에 manifest 링크 없음');
+ok(/name="theme-color" content="#0f131a"/.test(html), 'index.html theme-color 없음');
+ok(/src="engine\.js"/.test(html) && /src="app\.js"/.test(html), 'index.html 엔진/앱 스크립트 경로 이상');
+ok(/@media \(max-width: 420px\)/.test(html), 'index.html 에 420px 이하(플로팅) 미디어 쿼리 없음');
+ok(!/(href|src)="\/(?!\/)/.test(html.replace(/\/\/bsro-api/g, '')), 'index.html 에 절대 경로 링크가 있음');
+
+const app = read('app.js');
+ok(app.includes("'./data/meta.json'"), 'app.js 가 상대 경로로 meta.json 을 부르지 않음');
+ok(/register\('sw\.js'\)/.test(app), 'app.js 가 sw.js 를 등록하지 않음');
+ok(/POOL_MIN_POWER = 11/.test(app), 'app.js 에 11레벨 강제 상수 없음');
+ok(/bsro-api/.test(app), 'app.js 에 bsro-api 기본 주소 없음');
+
+// 개인 계정 비노출 — 코드/데이터/문서 어디에도 원진님 태그·닉네임이 없어야 한다
+const scanFiles = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md',
+  'data/curated-ko.json', 'data/meta.json', 'data/meta-meta.json'];
+const PRIVATE = [/TAG-REMOVED/i, /모르면\s*가만히/];
+for (const f of scanFiles) {
+  const p = path.join(ROOT, f);
+  if (!fs.existsSync(p)) continue;
+  const text = fs.readFileSync(p, 'utf8');
+  for (const re of PRIVATE) ok(!re.test(text), `개인정보 흔적(${re}) 발견: ${f}`);
+}
+
 if (errs.length) {
   console.error('검증 실패', errs.length, '건');
   errs.slice(0, 30).forEach(e => console.error('  -', e));

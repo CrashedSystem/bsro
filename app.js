@@ -1,25 +1,69 @@
-// 브롤픽커 웹 앱 — 데이터는 전부 data/meta.json에서 온다. 하드코딩된 브롤러/승률 없음.
-// 엔진은 engine.js(window.BrawlEngine). 추천 점수 계산은 앱이 아니라 엔진이 한다.
+// bsro 웹 앱 — 데이터는 전부 data/meta.json 에서 오고, 추천 점수는 engine.js 가 계산한다.
+// 공개 웹이므로 계정 프리셋이 없다: 방문자가 자기 태그를 넣으면 bsro-api 에서 11레벨 풀만
+// 받아 localStorage 에 저장하고, 태그를 넣기 전에는 109종 전체 기준으로 추천한다.
 (function () {
   'use strict';
   const E = window.BrawlEngine;
 
-  const LS_KEY_MAP = 'brawl_draft_map_v1';
-  const LS_KEY_TURN = 'brawl_draft_turn_v1';
-  const LS_KEY_BANNER = 'brawl_draft_banner_v1';
+  const LS = {
+    map: 'bsro_map_v2',
+    phase: 'bsro_phase_v2',
+    poolMode: 'bsro_poolmode_v2',
+    pool: 'bsro_pool_v2',
+    owned: 'bsro_owned_v2',
+    tag: 'bsro_tag_v2',
+    apiBase: 'bsro_api_v2',
+    compact: 'bsro_compact_v2',
+    metaCache: 'bsro_meta_cache'
+  };
+
+  const POOL_MIN_POWER = 11;
+  const COMPACT_MAX_W = 380;   // 안드로이드 플로팅(팝업) 창 실측 최대 폭
 
   let model = null;
 
+  // API 기본 주소: 같은 서버에서 서빙되면(파이·사설 IP) 상대 경로, 바깥(GitHub Pages)이면 공개 주소.
+  function defaultApiBase() {
+    const h = (location.hostname || '').toLowerCase();
+    const sameOriginHosts = ['indev.asuscomm.com', 'crashedsystem.me', 'www.crashedsystem.me'];
+    const isPrivate = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+    return (sameOriginHosts.indexOf(h) !== -1 || isPrivate) ? '/bsro-api' : 'https://indev.asuscomm.com/bsro-api';
+  }
+
   const state = {
     mode: 'gem',
-    mapId: localStorage.getItem(LS_KEY_MAP) || null,
-    turn: localStorage.getItem(LS_KEY_TURN) || 'early',
+    mapId: localStorage.getItem(LS.map) || null,
+    phase: localStorage.getItem(LS.phase) || 'early',
+    poolMode: localStorage.getItem(LS.poolMode) === 'mine' ? 'mine' : 'all',
+    pool: loadPool(),
+    owned: loadOwned(),
+    tag: localStorage.getItem(LS.tag) || '',
+    apiBase: localStorage.getItem(LS.apiBase) || '',
+    tagStatus: '',
+    tagStatusKind: '',
     bans: [], allies: [], enemies: [],
     modalTarget: null,
     roleFilter: '전체',
     search: '',
-    banner: localStorage.getItem(LS_KEY_BANNER) || 'auto'
+    compact: localStorage.getItem(LS.compact) === '1'
   };
+
+  function loadPool() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS.pool) || '[]');
+      return Array.isArray(raw) ? raw.filter(x => typeof x === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function loadOwned() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS.owned) || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) { return {}; }
+  }
+  function savePool() {
+    localStorage.setItem(LS.pool, JSON.stringify(state.pool));
+    localStorage.setItem(LS.owned, JSON.stringify(state.owned));
+  }
 
   // ── 로딩 ────────────────────────────────────────────────────────────────
   async function load() {
@@ -36,21 +80,21 @@
     const initMap = model.mapById[state.mapId] || model.maps[0];
     state.mode = initMap.mode;
     state.mapId = initMap.id;
+    state.pool = state.pool.filter(id => model.byId[id]);
 
     document.getElementById('dataVersion').textContent = '데이터 ' + (meta.version || '?');
     setStatus('');
     renderAll();
   }
 
-  // meta.json 우선, 실패하면 APK/오프라인용 폴백(assets). 웹에는 assets가 없으니 그대로 에러.
+  // meta.json 우선, 실패하면 localStorage 캐시(오프라인·서비스워커 밖)로 폴백.
   async function fetchMeta() {
-    const local = localStorage.getItem('bsro_meta_cache');
-    const url = 'data/meta.json';
+    const local = localStorage.getItem(LS.metaCache);
     try {
-      const r = await fetch(url, { cache: 'no-cache' });
+      const r = await fetch('./data/meta.json', { cache: 'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
-      localStorage.setItem('bsro_meta_cache', text);
+      localStorage.setItem(LS.metaCache, text);
       return JSON.parse(text);
     } catch (e) {
       if (local) { setStatus('오프라인 캐시 사용 중'); return JSON.parse(local); }
@@ -68,6 +112,7 @@
 
   // ── 렌더 ────────────────────────────────────────────────────────────────
   function renderAll() {
+    renderPool();
     renderModes();
     renderMaps();
     renderControls();
@@ -75,91 +120,181 @@
     renderRecommendations();
   }
 
+  function renderPool() {
+    const n = state.pool.length;
+    const mine = state.poolMode === 'mine';
+    const badge = document.getElementById('poolBadge');
+    badge.textContent = mine ? `11렙 ${n}종` : `전체 ${model.brawlers.length}종`;
+    badge.classList.toggle('all', !mine);
+    document.getElementById('poolCount').textContent = String(n);
+
+    document.querySelectorAll('#poolSeg button').forEach(b => {
+      b.classList.toggle('active', b.dataset.pool === state.poolMode);
+      b.onclick = () => {
+        state.poolMode = b.dataset.pool;
+        localStorage.setItem(LS.poolMode, state.poolMode);
+        renderAll();
+      };
+    });
+
+    const cut = model.brawlers.length - n;
+    let line;
+    if (mine) {
+      line = `<span>내 11렙 <b>${n}종</b>만 추천</span>` +
+        (cut > 0 ? `<span class="cut">${cut}종 제외</span>` : '') +
+        (state.tag ? `<span>#${esc(state.tag)}</span>` : '') +
+        (countOwned() ? `<span>스타파워 ${ownedSum(0)} · 가젯 ${ownedSum(1)}</span>` : '');
+    } else {
+      line = `<span>전체 만렙 기준 — <b>${model.brawlers.length}종</b> 전부 후보</span>` +
+        (n > 0 ? `<span>내 11렙 ${n}종은 저장돼 있음</span>` : `<span>태그를 넣으면 내 11렙만 남깁니다</span>`);
+    }
+    document.getElementById('poolLine').innerHTML = line;
+
+    $('apiBaseInput').value = state.apiBase;
+    if (document.activeElement !== $('tagInput')) $('tagInput').value = state.tag;
+    const st = $('poolStatus');
+    st.className = 'pool-status ' + (state.tagStatusKind || '');
+    st.textContent = state.tagStatus ||
+      `태그를 넣으면 ${defaultApiBase()}/v1/players/%23TAG 에서 내 브롤러를 받아 파워 11만 남깁니다. ` +
+      `API 가 막혀도 아래 목록에서 직접 체크하면 그대로 동작합니다.`;
+
+    // 11렙 편집 그리드: 내 풀 → 맵 승률 순
+    const cur = model.mapById[state.mapId];
+    const inPool = new Set(state.pool);
+    const list = model.brawlers.slice().sort((a, b) => {
+      const ao = inPool.has(a.id) ? 0 : 1, bo = inPool.has(b.id) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      const as = E.mapWrOf(model, a.id, cur.id), bs = E.mapWrOf(model, b.id, cur.id);
+      return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
+    });
+    $('poolGrid').innerHTML = list.map(b =>
+      `<button class="pool-chip ${inPool.has(b.id) ? 'on' : ''}" data-pool-id="${esc(b.id)}">${esc(b.ko)}</button>`
+    ).join('');
+    $('poolGrid').querySelectorAll('[data-pool-id]').forEach(btn => {
+      btn.onclick = () => togglePool(btn.dataset.poolId);
+    });
+  }
+
+  function countOwned() { return Object.keys(state.owned).length; }
+  function ownedSum(idx) {
+    let have = 0, max = 0;
+    Object.keys(state.owned).forEach(id => {
+      const o = state.owned[id];
+      if (!Array.isArray(o)) return;
+      have += +o[idx] || 0; max += 2;
+    });
+    return max ? `${have}/${max}` : '';
+  }
+
+  function togglePool(id) {
+    const i = state.pool.indexOf(id);
+    if (i === -1) state.pool.push(id); else state.pool.splice(i, 1);
+    state.poolMode = 'mine';
+    localStorage.setItem(LS.poolMode, state.poolMode);
+    savePool();
+    renderAll();
+  }
+
   function renderModes() {
-    const el = document.getElementById('modeTabs');
+    const el = $('modeTabs');
     el.innerHTML = model.meta.modes.map(m =>
-      `<button class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${m.id}">${m.name}</button>`
+      `<button class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">${esc(m.name)}</button>`
     ).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         state.mode = btn.dataset.mode;
         const first = model.maps.find(x => x.mode === state.mode);
-        if (first) { state.mapId = first.id; localStorage.setItem(LS_KEY_MAP, state.mapId); }
+        if (first) { state.mapId = first.id; localStorage.setItem(LS.map, state.mapId); }
         renderAll();
       };
     });
   }
 
   function renderMaps() {
-    const el = document.getElementById('mapGrid');
+    const el = $('mapGrid');
     const list = model.maps.filter(m => m.mode === state.mode);
     el.innerHTML = list.map(m => `
-      <button class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${m.id}">
-        <div class="map-name">${m.ko}</div>
-        <div class="map-en">${m.en}</div>
+      <button class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${esc(m.id)}">
+        <div class="map-name">${esc(m.ko)}</div>
+        <div class="map-en">${esc(m.en)}</div>
       </button>
     `).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         state.mapId = btn.dataset.id;
-        localStorage.setItem(LS_KEY_MAP, state.mapId);
+        localStorage.setItem(LS.map, state.mapId);
         renderAll();
       };
     });
+    // 선택된 맵이 화면 밖(가로 스크롤)에 있으면 보이게
+    const act = el.querySelector('.map-btn.active');
+    try { if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
 
     const cur = model.mapById[state.mapId];
     const mm = (model.meta.mapMeta || {})[cur.id] || {};
     const topKo = cur.top.slice(0, 4).map(id => ko(id)).join(' · ');
     const src = mm.src === 'draftlookout' ? 'Draft Lookout 랭크전' : '랭크전';
-    const range = mm.winRange ? mm.winRange : '';
-    document.getElementById('mapInfoBar').innerHTML = `
-      <div><strong>실측 상위 4픽:</strong> ${topKo}</div>
-      <div style="color:var(--muted)">${cur.desc}</div>
-      <div style="color:var(--muted)">${src} ${range} · 표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본은 50%로 보정</div>
+    $('mapInfoBar').innerHTML = `
+      <div><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
+      <div class="map-desc" style="color:var(--muted)">${esc(cur.desc)}</div>
+      <div style="color:var(--muted)">${src} ${esc(mm.winRange || '')} · 표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
     `;
   }
 
   function renderControls() {
-    document.querySelectorAll('#turnSeg button').forEach(b => {
-      b.classList.toggle('active', b.dataset.turn === state.turn);
+    document.querySelectorAll('#phaseSeg button').forEach(b => {
+      b.classList.toggle('active', b.dataset.phase === state.phase);
       b.onclick = () => {
-        state.turn = b.dataset.turn;
-        localStorage.setItem(LS_KEY_TURN, state.turn);
+        state.phase = b.dataset.phase;
+        localStorage.setItem(LS.phase, state.phase);
         renderAll();
       };
     });
   }
 
   function renderSlots() {
-    const banEl = document.getElementById('banSlots');
-    document.getElementById('banCount').textContent = `${state.bans.length}/6`;
-    let banHtml = state.bans.map((id, i) => `
-      <button class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${chip(id)} <span class="x">✕</span></button>
-    `).join('');
-    if (state.bans.length < 6) banHtml += `<button class="slot-chip" data-act="add-ban">+ 밴 추가</button>`;
+    const banEl = $('banSlots');
+    $('banCount').textContent = `${state.bans.length}/6`;
+    let banHtml = state.bans.map((id, i) =>
+      `<button class="slot-chip filled ban" data-act="rm-ban" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+    ).join('');
+    if (state.bans.length < 6) banHtml += `<button class="slot-chip" data-act="add-ban">+ 밴</button>`;
     banEl.innerHTML = banHtml;
 
-    const allyEl = document.getElementById('allySlots');
-    document.getElementById('allyCount').textContent = `${state.allies.length}/2`;
-    let allyHtml = state.allies.map((id, i) => `
-      <button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>
-    `).join('');
-    if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally">+ 아군 픽</button>`;
+    // 맵별 밴 TOP 3 — 잘 나오면서(픽률) 잘 이기는(승률) 픽. 원탭으로 밴 슬롯에 넣는다.
+    const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+    const box = $('banBox');
+    if (state.bans.length >= 6) {
+      box.innerHTML = '';
+    } else {
+      const cands = E.banCandidates(model, state.mapId, 8).filter(r => !used.has(r.id)).slice(0, 3);
+      box.innerHTML = (cands.length ? `
+        <div class="ban-head">${state.bans.length === 0 ? '드래프트 전 — 자르면 이득인 밴 TOP 3' : '남은 밴 추천'}
+          <span>승률×픽률 실측</span></div>` : '') +
+        cands.map((r, i) => `
+          <div class="ban-row">
+            <span class="bi">${i + 1}</span>
+            <span class="bn">${esc(ko(r.id))}</span>
+            <span class="bm">승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%</span>
+            <button data-qban="${esc(r.id)}">밴</button>
+          </div>`).join('');
+    }
+
+    const allyEl = $('allySlots');
+    $('allyCount').textContent = `${state.allies.length}/2`;
+    let allyHtml = state.allies.map((id, i) =>
+      `<button class="slot-chip filled ally" data-act="rm-ally" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+    ).join('');
+    if (state.allies.length < 2) allyHtml += `<button class="slot-chip" data-act="add-ally">+ 아군</button>`;
     allyEl.innerHTML = allyHtml;
 
-    const enemyEl = document.getElementById('enemySlots');
-    document.getElementById('enemyCount').textContent = `${state.enemies.length}/3`;
-    let enemyHtml = state.enemies.map((id, i) => `
-      <button class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${chip(id)} <span class="x">✕</span></button>
-    `).join('');
-    if (state.enemies.length < 3) enemyHtml += `<button class="slot-chip" data-act="add-enemy">+ 상대 픽</button>`;
+    const enemyEl = $('enemySlots');
+    $('enemyCount').textContent = `${state.enemies.length}/3`;
+    let enemyHtml = state.enemies.map((id, i) =>
+      `<button class="slot-chip filled enemy" data-act="rm-enemy" data-i="${i}">${chip(id)} <span class="x">✕</span></button>`
+    ).join('');
+    if (state.enemies.length < 3) enemyHtml += `<button class="slot-chip" data-act="add-enemy">+ 상대</button>`;
     enemyEl.innerHTML = enemyHtml;
-
-    // 이 맵 밴 추천
-    const qbans = E.recommendBans(model, state.mapId, 6).filter(id => !state.bans.includes(id));
-    document.getElementById('quickBans').innerHTML = qbans.length
-      ? qbans.map(id => `<button class="quick-tag" data-qban="${id}">+ ${ko(id)}</button>`).join('')
-      : `<span style="color:var(--muted);font-size:12px">밴 추천을 모두 넣었습니다</span>`;
 
     document.querySelectorAll('[data-act="rm-ban"]').forEach(b => b.onclick = () => { state.bans.splice(+b.dataset.i, 1); renderAll(); });
     document.querySelectorAll('[data-act="rm-ally"]').forEach(b => b.onclick = () => { state.allies.splice(+b.dataset.i, 1); renderAll(); });
@@ -168,36 +303,66 @@
     document.querySelectorAll('[data-act="add-ally"]').forEach(b => b.onclick = () => openModal('ally'));
     document.querySelectorAll('[data-act="add-enemy"]').forEach(b => b.onclick = () => openModal('enemy'));
     document.querySelectorAll('[data-qban]').forEach(b => b.onclick = () => {
-      if (state.bans.length < 6) { state.bans.push(b.dataset.qban); renderAll(); }
+      if (state.bans.length < 6 && state.bans.indexOf(b.dataset.qban) === -1) { state.bans.push(b.dataset.qban); renderAll(); }
     });
   }
 
+  const PHASE_LABEL = { early: '선픽 1~2픽 기준', mid: '일반 3~4픽 기준', late: '막픽 5~6픽 기준' };
+
   function renderRecommendations() {
     const cur = model.mapById[state.mapId];
-    const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+    const mine = state.poolMode === 'mine';
+    const poolIds = mine ? state.pool.slice() : undefined;
     const candidates = E.recommend(model, {
-      mapId: cur.id, turn: state.turn, bans: state.bans, allies: state.allies, enemies: state.enemies
-    }, 3);
+      mapId: cur.id,
+      turn: state.phase === 'late' ? 'late' : 'early',
+      bans: state.bans, allies: state.allies, enemies: state.enemies
+    }, 3, { phase: state.phase, poolIds });
 
     const ctx = [cur.ko];
     if (state.enemies.length) ctx.push(`상대 ${state.enemies.length}명 반영`);
     if (state.allies.length) ctx.push(`아군 ${state.allies.length}명 시너지`);
-    ctx.push(state.turn === 'early' ? '선픽 기준' : '후픽 카운터 기준');
-    document.getElementById('recContext').textContent = ctx.join(' · ');
+    ctx.push(mine ? `내 11렙 ${state.pool.length}종` : '전체 109종');
+    ctx.push(PHASE_LABEL[state.phase] || PHASE_LABEL.early);
+    $('recContext').textContent = ctx.join(' · ');
 
-    document.getElementById('recList').innerHTML = candidates.map((item, idx) => {
+    // 실측 팩트 한 줄
+    const best = candidates[0];
+    const fact = $('factLine');
+    if (!best) {
+      fact.innerHTML = mine && state.pool.length === 0
+        ? `<div>내 11렙 풀이 비어 있습니다. 위 <b>태그로 갱신</b>으로 불러오거나 <b>11렙 풀 편집</b>에서 체크하세요.</div>`
+        : `<div>이 맵·상황에 남은 픽이 없습니다. 밴/픽을 지우거나 <b>전체 109종</b>으로 바꿔 보세요.</div>`;
+    } else {
+      const st = best.stat;
+      const wrTxt = st ? `이 맵 ${st.sm.toFixed(1)}%(${E.fmtSets(st.sets)})` : `전역 ${(model.byId[best.id] || {}).wr}%`;
+      const cut = model.brawlers.length - state.pool.length;
+      const head = mine
+        ? `11레벨 <b>${state.pool.length}종</b> 중 최적 픽: <b>${esc(ko(best.id))}</b>` + (cut > 0 ? ` — 풀 밖 ${cut}종은 후보에서 뺐다` : '')
+        : `전체 <b>${model.brawlers.length}종</b> 기준 최적 픽: <b>${esc(ko(best.id))}</b>`;
+      const sub = `${wrTxt} · 상대 ${state.enemies.length}명 · 아군 ${state.allies.length}명 반영. ` +
+        (mine ? '상황이 빡세도 네 11렙 풀에선 이게 최선이다.'
+              : '유튜버 티어표는 누가 밴되고 누가 먼저 뽑히는지 모른다. 이건 맵 실측이다.');
+      fact.innerHTML = `<div>${head}</div><div class="fact-sub">${esc(sub)}</div>`;
+    }
+
+    $('recList').innerHTML = candidates.map((item, idx) => {
       const b = model.byId[item.id];
-      const reasonTags = item.reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${r}</span>`).join('');
-      const warnTags = item.warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${w}</span>`).join('');
+      const reasonTags = item.reasons.slice(0, 3).map(r => `<span class="reason-pill">✓ ${esc(r)}</span>`).join('');
+      const warnTags = item.warns.slice(0, 1).map(w => `<span class="reason-pill warn">! ${esc(w)}</span>`).join('');
       const build = b.build || ['추천 스타파워', '추천 가젯'];
+      const lvTag = mine ? `<span class="lv">11렙</span>` : '';
+      const own = state.owned[b.id];
+      const ownPill = Array.isArray(own)
+        ? `<span class="build-pill"><b>내 보유</b> 스타파워 ${own[0]}/2 · 가젯 ${own[1]}/2</span>` : '';
       return `
         <div class="rec-card ${idx === 0 ? 'top1' : ''}">
           <div class="rec-top">
             <div class="rec-name-wrap">
               ${portrait(b, 40)}
               <div class="rec-rank">${idx + 1}</div>
-              <div class="rec-name">${b.ko}</div>
-              <span class="rec-role">${b.role} · ${b.tier}</span>
+              <div class="rec-name">${esc(b.ko)}${lvTag}</div>
+              <span class="rec-role">${esc(b.role)} · ${esc(b.tier)}</span>
             </div>
             <div class="rec-score">추천도 ${item.fitPct}%</div>
           </div>
@@ -206,20 +371,21 @@
             ${warnTags}
           </div>
           <div class="build-row">
-            <span class="build-pill"><b>스타파워</b> ${build[0]}</span>
-            <span class="build-pill"><b>가젯</b> ${build[1]}</span>
+            <span class="build-pill"><b>스타파워</b> ${esc(build[0])}</span>
+            <span class="build-pill"><b>가젯</b> ${esc(build[1])}</span>
+            ${ownPill}
           </div>
           <div class="playstyle-box">
             <div class="ps-title">플레이스타일 제안 (만렙 기준 · 기어 자유)</div>
-            <div>${item.tactic || b.style || ''}</div>
+            <div>${esc(item.tactic || b.style || '')}</div>
           </div>
         </div>`;
     }).join('');
 
     const trioNames = cur.trio.map(id => ko(id)).join(' · ');
-    document.getElementById('trioBox').innerHTML = `
-      <strong>🏆 ${cur.ko} 실측 승률 상위 3인 조합:</strong> ${trioNames}
-      <div style="color:var(--muted);margin-top:2px;">이 맵 랭크전 승률 상위 픽을 역할이 겹치지 않게 묶은 조합이에요. 밴이 안 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
+    $('trioBox').innerHTML = `
+      <strong>🏆 ${esc(cur.ko)} 실측 승률 상위 3인 조합:</strong> ${esc(trioNames)}
+      <div style="color:var(--muted);margin-top:2px;">역할이 겹치지 않게 묶은 실측 조합입니다. 밴이 열렸다면 위 1·2순위 픽으로 역할을 대체하세요.</div>
     `;
   }
 
@@ -228,22 +394,20 @@
     state.modalTarget = targetType;
     state.search = '';
     state.roleFilter = '전체';
-    document.getElementById('searchInput').value = '';
+    $('searchInput').value = '';
     const titles = { ban: '🚫 밴 브롤러 선택', ally: '🟦 아군 픽 선택', enemy: '🟥 상대 픽 선택' };
-    document.getElementById('modalTitle').textContent = titles[targetType];
+    $('modalTitle').textContent = titles[targetType];
     renderModalContent();
-    document.getElementById('modalBackdrop').classList.add('open');
-    setTimeout(() => document.getElementById('searchInput').focus(), 60);
+    $('modalBackdrop').classList.add('open');
+    setTimeout(() => $('searchInput').focus(), 60);
   }
 
-  function closeModal() {
-    document.getElementById('modalBackdrop').classList.remove('open');
-  }
+  function closeModal() { $('modalBackdrop').classList.remove('open'); }
 
   function renderModalContent() {
-    const rf = document.getElementById('roleFilters');
+    const rf = $('roleFilters');
     rf.innerHTML = model.meta.roles.map(r =>
-      `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${r}">${r}</button>`
+      `<button class="role-chip ${r === state.roleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`
     ).join('');
     rf.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => { state.roleFilter = btn.dataset.role; renderModalContent(); };
@@ -252,29 +416,34 @@
     const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
     const q = state.search.trim().toLowerCase();
     const cur = model.mapById[state.mapId];
+    const pool = new Set(state.pool);
 
     const list = model.brawlers.filter(b => {
       if (state.roleFilter !== '전체' && b.role !== state.roleFilter) return false;
-      if (q && !b.ko.toLowerCase().includes(q) && !b.name.toLowerCase().includes(q) && !b.id.toLowerCase().includes(q)) return false;
+      if (state.search && !b.ko.toLowerCase().includes(q) && !b.name.toLowerCase().includes(q) && !b.id.toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => {
       const as = E.mapWrOf(model, a.id, cur.id), bs = E.mapWrOf(model, b.id, cur.id);
       return (bs ? bs.sm : b.wr) - (as ? as.sm : a.wr);
     });
 
-    document.getElementById('brawlerGrid').innerHTML = list.map(b => {
+    $('brawlerGrid').innerHTML = list.map(b => {
       const isUsed = used.has(b.id);
       const st = E.mapWrOf(model, b.id, cur.id);
       const isMapTop = cur.top.includes(b.id);
+      const tag = isMapTop
+        ? `★맵추천 ${st ? st.sm.toFixed(1) + '%' : ''}`
+        : `${b.role} · ${b.tier}`;
+      const outOfPool = state.poolMode === 'mine' && !pool.has(b.id) ? ' · 11렙 밖' : '';
       return `
-        <button class="b-item ${isUsed ? 'disabled' : ''}" data-id="${b.id}">
+        <button class="b-item ${isUsed ? 'disabled' : ''}" data-id="${esc(b.id)}">
           ${portrait(b, 34)}
-          <div class="b-name">${b.ko}</div>
-          <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${isMapTop ? '★맵추천 ' + st.sm.toFixed(1) + '%' : b.role + ' · ' + b.tier}</div>
+          <div class="b-name">${esc(b.ko)}</div>
+          <div class="b-meta ${isMapTop ? 'tier-s' : ''}">${esc(tag + outOfPool)}</div>
         </button>`;
     }).join('');
 
-    document.getElementById('brawlerGrid').querySelectorAll('button').forEach(btn => {
+    $('brawlerGrid').querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         const id = btn.dataset.id;
         if (state.modalTarget === 'ban' && state.bans.length < 6) state.bans.push(id);
@@ -286,12 +455,90 @@
     });
   }
 
-  // ── 헬퍼 ────────────────────────────────────────────────────────────────
-  function ko(id) { const b = model.byId[id]; return b ? b.ko : id; }
+  // ── 태그 → 11렙 풀 ──────────────────────────────────────────────────────
+  const NAME_INDEX = {};       // 정규화 이름/공식ID → 브롤러 id (meta 로딩 후 채움)
+  function buildNameIndex() {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    model.brawlers.forEach(b => {
+      [b.name, b.ko, b.id, b.slug].forEach(k => { const n = norm(k); if (n) NAME_INDEX[n] = b.id; });
+      if (b.officialId) NAME_INDEX[String(b.officialId)] = b.id;
+    });
+    NAME_INDEX.mrp = 'Mr. P';
+    NAME_INDEX['8bit'] = '8-Bit';
+    NAME_INDEX.larrylawrie = 'Larry & Lawrie';
+  }
 
-  // 초상화는 bsro/assets/portraits/{id}.png 를 그대로 쓴다. 앱도 같은 파일을 쓴다.
-  // 저장소에 커밋한 assets/portraits 를 우선 쓰고, 없으면 공식 CDN 으로 폴백한다.
-  // (초상화를 저장소에서 빼고 CDN 만 쓰고 싶으면 여기 첫 src 를 지우면 된다.)
+  function normTag(raw) {
+    return String(raw || '').trim().replace(/^#/, '').toUpperCase().replace(/O/g, '0');
+  }
+
+  // 공식 API(/v1/players/%23TAG) JSON → 내 풀(파워 11만) + 보유 스타파워/가젯 수
+  function poolFromApi(json) {
+    const arr = (json && json.brawlers) || [];
+    const pool = [], owned = {};
+    let matched = 0;
+    arr.forEach(item => {
+      if (!item) return;
+      let id = NAME_INDEX[String(item.id || '')];
+      if (!id) {
+        const n = String(item.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        id = NAME_INDEX[n];
+      }
+      if (!id) return;
+      matched++;
+      const power = +item.power || 0;
+      if (power >= POOL_MIN_POWER && pool.indexOf(id) === -1) pool.push(id);
+      owned[id] = [(item.starPowers && item.starPowers.length) || 0, (item.gadgets && item.gadgets.length) || 0];
+    });
+    return { pool, owned, matched, name: (json && json.name) || '' };
+  }
+
+  async function loadTag() {
+    const tag = normTag(state.tag);
+    const base = (state.apiBase || defaultApiBase()).replace(/\/+$/, '');
+    if (!tag) {
+      state.tagStatus = '태그를 먼저 넣어 주세요.';
+      state.tagStatusKind = 'err';
+      return renderPool();
+    }
+    const url = base + '/v1/players/%23' + encodeURIComponent(tag);
+    state.tagStatus = '조회 중 · ' + url;
+    state.tagStatusKind = '';
+    renderPool();
+    try {
+      const res = await fetch(url, { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const parsed = poolFromApi(await res.json());
+      if (!parsed.matched) throw new Error('브롤러 이름을 하나도 못 맞췄습니다(응답 형식 확인)');
+      if (!parsed.pool.length) throw new Error('파워 11 브롤러가 하나도 없습니다(태그/데이터 확인)');
+      state.pool = parsed.pool;
+      state.owned = parsed.owned;
+      state.poolMode = 'mine';
+      state.tag = tag;
+      localStorage.setItem(LS.tag, tag);
+      localStorage.setItem(LS.poolMode, state.poolMode);
+      savePool();
+      state.tagStatus = `#${tag} 반영 완료 — 11렙 ${parsed.pool.length}종 ` +
+        `(매칭 ${parsed.matched}종) · 10렙 이하·미보유는 후보에서 제외했습니다.`;
+      state.tagStatusKind = 'ok';
+      renderAll();
+    } catch (e) {
+      state.tagStatus = `조회 실패(${e.message}) — API 가 막혀도 아래에서 직접 체크하면 그대로 씁니다.`;
+      state.tagStatusKind = 'err';
+      renderPool();
+    }
+  }
+
+  // ── 헬퍼 ────────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function ko(id) { const b = model.byId[id]; return b ? b.ko : id; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  // 초상화: 저장소의 assets/portraits/{공식ID}.png 우선, 없으면 공식 CDN 폴백.
   const CDN = 'https://draftlookout.com/assets/brawlers';
   function portrait(b, size) {
     if (!b.officialId) return '';
@@ -302,14 +549,89 @@
   }
   function chip(id) {
     const b = model.byId[id];
-    return b ? `${portrait(b, 22)}${b.ko}` : id;
+    return b ? `${portrait(b, 22)}${esc(b.ko)}` : esc(id);
+  }
+
+  // ── 플로팅(초컴팩트) ────────────────────────────────────────────────────
+  function applyCompact() {
+    document.body.classList.toggle('compact', state.compact);
+    const btn = $('btnCompact');
+    if (btn) btn.classList.toggle('on', state.compact);
+  }
+
+  // ── PWA ─────────────────────────────────────────────────────────────────
+  function setupPWA() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    let deferred = null;
+    const install = $('btnInstall');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferred = e;
+      if (install) install.classList.add('show');
+    });
+    if (install) install.onclick = async () => {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred = null;
+      install.classList.remove('show');
+    };
   }
 
   // ── 이벤트 ──────────────────────────────────────────────────────────────
-  document.getElementById('searchInput').oninput = (e) => { state.search = e.target.value; renderModalContent(); };
-  document.getElementById('btnCloseModal').onclick = closeModal;
-  document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
-  document.getElementById('btnReset').onclick = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
+  function bind() {
+    $('searchInput').oninput = (e) => { state.search = e.target.value; renderModalContent(); };
+    $('btnCloseModal').onclick = closeModal;
+    $('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
+    $('btnReset').onclick = () => { state.bans = []; state.allies = []; state.enemies = []; renderAll(); };
+    $('btnCompact').onclick = () => {
+      state.compact = !state.compact;
+      localStorage.setItem(LS.compact, state.compact ? '1' : '0');
+      applyCompact();
+    };
+    $('btnTagPanel').onclick = () => {
+      const p = $('poolPanel');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    };
+    $('btnPoolEdit').onclick = () => {
+      $('poolPanel').style.display = 'block';
+      try { if ($('poolGrid').scrollIntoView) $('poolGrid').scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    };
+    $('tagInput').oninput = (e) => {
+      state.tag = normTag(e.target.value);
+      localStorage.setItem(LS.tag, state.tag);
+    };
+    $('apiBaseInput').oninput = (e) => {
+      state.apiBase = e.target.value.trim();
+      localStorage.setItem(LS.apiBase, state.apiBase);
+    };
+    $('btnLoadTag').onclick = loadTag;
+    $('btnAll11').onclick = () => {
+      state.pool = model.brawlers.map(b => b.id);
+      state.poolMode = 'mine';
+      state.owned = {};
+      savePool();
+      localStorage.setItem(LS.poolMode, state.poolMode);
+      state.tagStatus = '전부 11렙으로 바꿨습니다 — 태그와 무관한 수동 풀입니다.';
+      state.tagStatusKind = 'ok';
+      renderAll();
+    };
+    $('btnNone11').onclick = () => {
+      state.pool = [];
+      state.poolMode = 'mine';
+      state.owned = {};
+      savePool();
+      localStorage.setItem(LS.poolMode, state.poolMode);
+      state.tagStatus = '풀을 비웠습니다 — 필요한 브롤러만 다시 체크하세요.';
+      state.tagStatusKind = 'err';
+      renderAll();
+    };
+  }
 
-  load();
+  // ── 시작 ────────────────────────────────────────────────────────────────
+  applyCompact();
+  bind();
+  setupPWA();
+  load().then(() => { if (model) buildNameIndex(); });
 })();

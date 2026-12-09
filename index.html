@@ -1,11 +1,18 @@
 <!DOCTYPE html>
-<html lang="ko" data-wide>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>브롤 경쟁전 밴픽 도우미 · bsro</title>
-<meta name="description" content="브롤스타즈 경쟁전 밴픽 도우미. 24개 맵 실측 승률·상성·시너지 기반 추천. 데이터는 data/meta.json 하나에서 옵니다.">
+<title>bsro · 브롤스타즈 경쟁전 밴픽 도우미</title>
+<meta name="description" content="브롤스타즈 경쟁전 밴픽 도우미. 24개 맵 실측 승률·상성·시너지로 추천하고, 내 태그로 11레벨 풀만 골라 줍니다. 데이터는 data/meta.json 하나에서 옵니다.">
+<meta name="theme-color" content="#0f131a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="bsro">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/portraits/16000031.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <style>
   :root {
     --bg: #0f131a;
@@ -110,6 +117,8 @@
     text-overflow: ellipsis;
   }
 
+  .head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+
   .btn-reset {
     background: var(--surface-2);
     color: var(--text);
@@ -123,21 +132,25 @@
     flex-shrink: 0;
   }
   .btn-reset:active { transform: scale(0.97); }
+  .btn-reset.on { background: var(--gold); color: #111; border-color: var(--gold); }
+  .btn-install { display: none; background: var(--gold-dim); color: var(--gold); border-color: rgba(245,185,50,.5); }
+  .btn-install.show { display: inline-block; }
 
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .col {
-    min-width: 0;
-    max-width: 100%;
-  }
+  .col { min-width: 0; max-width: 100%; }
   @media (min-width: 820px) {
     .layout {
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      grid-template-areas: "map rec" "draft rec";
       align-items: start;
     }
+    .map-card { grid-area: map; }
+    .rec-card { grid-area: rec; }
+    .draft-card { grid-area: draft; }
   }
 
   .card {
@@ -162,11 +175,46 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
   }
   .sec-sub {
     font-size: 12px;
     color: var(--muted);
+    text-align: right;
   }
+
+  /* ── 내 풀 ─────────────────────────────────────────────────────────── */
+  .pool-card { margin-bottom: 14px; }
+  .pool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pool-badge {
+    background: var(--good-dim); color: var(--good); border: 1px solid rgba(34,197,94,.35);
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .pool-badge.all { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+  .pool-line { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); margin: 6px 0 8px; }
+  .pool-line b { color: var(--text); }
+  .pool-line .cut { color: var(--ban); }
+  .pool-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pool-panel { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .panel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  @media (min-width: 620px) { .panel-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); min-width: 0; }
+  .field input {
+    width: 100%; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 13px; outline: none; min-width: 0;
+  }
+  .pool-status { font-size: 11.5px; color: var(--muted); margin: 8px 0; word-break: break-all; }
+  .pool-status.ok { color: var(--good); }
+  .pool-status.err { color: var(--ban); }
+  .pool-grid {
+    display: flex; flex-wrap: wrap; gap: 4px; max-height: 40vh; overflow-y: auto;
+    padding: 2px; -webkit-overflow-scrolling: touch;
+  }
+  .pool-chip {
+    font-size: 11px; padding: 3px 7px; border-radius: 7px; cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pool-chip.on { background: var(--good-dim); border-color: var(--good); color: var(--text); }
 
   /* Mode pills */
   .mode-tabs {
@@ -191,11 +239,7 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  .mode-pill.active {
-    background: var(--gold);
-    color: #111;
-    border-color: var(--gold);
-  }
+  .mode-pill.active { background: var(--gold); color: #111; border-color: var(--gold); }
 
   .map-grid {
     display: grid;
@@ -214,19 +258,9 @@
     min-width: 0;
     overflow: hidden;
   }
-  .map-btn.active {
-    border-color: var(--gold);
-    background: var(--gold-dim);
-  }
-  .map-name {
-    font-size: 13.5px;
-    font-weight: 700;
-    margin-bottom: 2px;
-  }
-  .map-en {
-    font-size: 11px;
-    color: var(--muted);
-  }
+  .map-btn.active { border-color: var(--gold); background: var(--gold-dim); }
+  .map-name { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-en { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .map-info-bar {
     margin-top: 10px;
     padding: 9px 11px;
@@ -240,13 +274,8 @@
   }
   .map-info-bar strong { color: var(--gold); }
 
-  /* Turn & Tier controls */
-  .controls-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
+  /* Controls */
+  .controls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .seg {
     display: inline-flex;
     background: var(--surface-2);
@@ -265,16 +294,10 @@
     border-radius: 7px;
     cursor: pointer;
   }
-  .seg button.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  }
+  .seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
 
   /* Draft Slots */
-  .draft-group {
-    margin-bottom: 12px;
-  }
+  .draft-group { margin-bottom: 12px; }
   .draft-label {
     font-size: 12px;
     font-weight: 700;
@@ -287,11 +310,7 @@
   .draft-label.ally { color: var(--ally); }
   .draft-label.enemy { color: var(--enemy); }
 
-  .slots-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .slots-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
   .slot-chip {
     display: inline-flex;
@@ -311,29 +330,30 @@
   .slot-chip.filled.enemy { background: var(--enemy-dim); border: 1px solid var(--enemy); color: var(--text); }
   .slot-chip .x { opacity: 0.7; font-size: 12px; }
 
-  .quick-bans {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 6px;
+  /* 밴 TOP 3 */
+  .ban-box { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ban-head { font-size: 11.5px; font-weight: 700; color: var(--ban); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ban-head span { font-weight: 400; color: var(--muted); }
+  .ban-row {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 7px;
+    font-size: 12px; min-width: 0;
   }
-  .quick-tag {
-    font-size: 11px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    cursor: pointer;
+  .ban-row .bi {
+    width: 17px; height: 17px; border-radius: 5px; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 11px; font-weight: 800;
+    background: var(--ban-dim); color: var(--ban);
   }
-  .quick-tag:hover { border-color: var(--ban); color: var(--text); }
+  .ban-row .bn { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ban-row .bm { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
+  .ban-row button {
+    margin-left: auto; flex: 0 0 auto; cursor: pointer;
+    background: var(--ban); color: #111; border: 0; border-radius: 7px;
+    font-size: 11.5px; font-weight: 800; padding: 4px 10px;
+  }
 
   /* Recommendations */
-  .rec-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+  .rec-list { display: flex; flex-direction: column; gap: 10px; }
   .rec-card {
     border-radius: 12px;
     background: var(--surface-2);
@@ -341,234 +361,95 @@
     padding: 12px;
     position: relative;
   }
-  .rec-card.top1 {
-    border-color: var(--gold);
-    background: linear-gradient(135deg, var(--gold-dim), var(--surface-2) 55%);
-  }
-  .rec-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-  .rec-name-wrap {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
+  .rec-card.top1 { border-color: var(--gold); background: linear-gradient(135deg, var(--gold-dim), var(--surface-2) 55%); }
+  .rec-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .rec-name-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .rec-rank {
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
-    font-family: "Barlow Condensed", sans-serif;
-    font-weight: 800;
-    font-size: 14px;
-    background: var(--surface);
-    color: var(--muted);
-    flex-shrink: 0;
+    width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+    font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 14px;
+    background: var(--surface); color: var(--muted); flex-shrink: 0;
   }
-  .rec-card.top1 .rec-rank {
-    background: var(--gold);
-    color: #111;
-  }
-  .rec-name {
-    font-size: 16px;
-    font-weight: 800;
-  }
+  .rec-card.top1 .rec-rank { background: var(--gold); color: #111; }
+  .rec-name { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lv { font-size: 10px; padding: 1px 5px; border-radius: 5px; background: var(--good-dim); color: var(--good); margin-left: 4px; vertical-align: middle; font-weight: 700; }
   .rec-role {
-    font-size: 11px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--muted);
-    font-weight: 600;
+    font-size: 11px; padding: 2px 7px; border-radius: 6px;
+    background: var(--surface); color: var(--muted); font-weight: 600; white-space: nowrap;
   }
   .rec-score {
-    font-family: "Barlow Condensed", sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--good);
-    white-space: nowrap;
+    font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700;
+    color: var(--good); white-space: nowrap; flex: 0 0 auto;
   }
-
-  .rec-reasons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-bottom: 8px;
-  }
-  .reason-pill {
-    font-size: 11.5px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: var(--good-dim);
-    color: var(--good);
-    font-weight: 600;
-  }
-  .reason-pill.warn {
-    background: var(--ban-dim);
-    color: var(--ban);
-  }
-
-  .playstyle-box {
-    background: var(--surface);
-    border-radius: 9px;
-    padding: 9px 10px;
-    font-size: 12.5px;
-    color: var(--text);
-    border-left: 3px solid var(--gold);
-  }
-  .playstyle-box .ps-title {
-    font-weight: 700;
-    font-size: 11.5px;
-    color: var(--gold);
-    margin-bottom: 3px;
-  }
-  .build-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-  .build-pill {
-    font-size: 11.5px;
-    padding: 4px 8px;
-    border-radius: 7px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-  }
+  .rec-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .reason-pill { font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: var(--good-dim); color: var(--good); font-weight: 600; }
+  .reason-pill.warn { background: var(--ban-dim); color: var(--ban); }
+  .build-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .build-pill { font-size: 11.5px; padding: 4px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
   .build-pill b { color: var(--gold); font-weight: 700; }
+  .playstyle-box { background: var(--surface); border-radius: 9px; padding: 9px 10px; font-size: 12.5px; color: var(--text); border-left: 3px solid var(--gold); }
+  .playstyle-box .ps-title { font-weight: 700; font-size: 11.5px; color: var(--gold); margin-bottom: 3px; }
+
+  /* 실측 팩트 한 줄 */
+  .fact-line {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; margin-bottom: 10px; font-size: 12.5px; color: var(--text);
+  }
+  .fact-line b { color: var(--gold); }
+  .fact-line .fact-sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
 
   .trio-box {
-    margin-top: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 12.5px;
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px;
   }
   .trio-box strong { color: var(--ally); }
 
+  .hint-bar { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .hint-bar b { color: var(--text); }
+
   /* Picker Modal */
   .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.65);
-    display: none;
-    align-items: flex-end;
-    justify-content: center;
-    z-index: 50;
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+    display: none; align-items: flex-end; justify-content: center; z-index: 50;
   }
   .modal-backdrop.open { display: flex; }
-  @media (min-width: 640px) {
-    .modal-backdrop.open { align-items: center; }
-  }
+  @media (min-width: 640px) { .modal-backdrop.open { align-items: center; } }
   .modal {
-    width: 100%;
-    max-width: 560px;
-    max-height: 82vh;
-    background: var(--surface);
-    border: 1px solid var(--border);
+    width: 100%; max-width: 560px; max-height: 82vh;
+    background: var(--surface); border: 1px solid var(--border);
     border-radius: 18px 18px 0 0;
-    display: flex;
-    flex-direction: column;
+    display: flex; flex-direction: column;
     padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
   }
-  @media (min-width: 640px) {
-    .modal { border-radius: 18px; }
-  }
-  .modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .modal-head h2 {
-    margin: 0;
-    font-family: Jua, Pretendard, sans-serif;
-    font-size: 17px;
-    font-weight: 400;
-  }
+  @media (min-width: 640px) { .modal { border-radius: 18px; } }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .modal-head h2 { margin: 0; font-family: Jua, Pretendard, sans-serif; font-size: 17px; font-weight: 400; }
   .search-input {
-    width: 100%;
-    padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 14px;
-    margin-bottom: 8px;
-    outline: none;
+    width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 14px; margin-bottom: 8px; outline: none;
   }
-  .role-filters {
-    display: flex;
-    gap: 5px;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    margin-bottom: 8px;
-    scrollbar-width: none;
-  }
+  .role-filters { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
   .role-filters::-webkit-scrollbar { display: none; }
   .role-chip {
-    flex: 0 0 auto;
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--muted);
-    font-size: 12px;
-    cursor: pointer;
+    flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    font-size: 12px; cursor: pointer;
   }
-  .role-chip.active {
-    background: var(--text);
-    color: var(--bg);
-    border-color: var(--text);
-    font-weight: 700;
-  }
+  .role-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
   .brawler-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    overflow-y: auto;
-    padding-right: 2px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    overflow-y: auto; padding-right: 2px; -webkit-overflow-scrolling: touch;
   }
-  @media (min-width: 480px) {
-    .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
+  @media (min-width: 480px) { .brawler-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .b-item {
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    border-radius: 10px;
-    padding: 8px 5px;
-    text-align: center;
-    cursor: pointer;
-    color: var(--text);
-    min-width: 0;
+    border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px;
+    padding: 8px 5px; text-align: center; cursor: pointer; color: var(--text); min-width: 0;
   }
-  .b-item.disabled {
-    opacity: 0.35;
-    pointer-events: none;
-  }
-  .b-item .b-name {
-    font-size: 13px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .b-item .b-meta {
-    font-size: 10.5px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
+  .b-item.disabled { opacity: 0.35; pointer-events: none; }
+  .b-item .b-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b-item .b-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .tier-s { color: var(--gold) !important; font-weight: 700; }
 
-  /* ── data-driven additions ─────────────────────────────────────────── */
+  /* ── data-driven ─────────────────────────────────────────────────────── */
   .pt { border-radius: 8px; object-fit: contain; vertical-align: middle; flex: 0 0 auto;
         background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%); }
   .rec-name-wrap .pt, .b-item .pt { margin-right: 8px; }
@@ -577,8 +458,98 @@
                 color: var(--muted); font-size: 13px; text-align: center; z-index: 50; border-top: 1px solid var(--border); }
   #loadStatus.err { color: #fff; background: #7f1d1d; }
   .data-version { font-size: 11px; color: var(--muted); font-weight: 400; align-self: center; }
-  .b-item { align-items: center; text-align: center; }
   .b-item .pt { margin: 0 auto 4px; }
+
+  /* ── 플로팅 창(초컴팩트) ──────────────────────────────────────────────────
+     안드로이드 '팝업 화면'은 260~380px 폭이라 데스크톱 여백을 그대로 쓰면 스크롤만 남는다.
+     수동 토글(body.compact)과 자동(@media 아래 동일 규칙) 두 경로를 둔다. */
+  body.compact .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
+  body.compact header { gap: 4px; margin-bottom: 6px; }
+  body.compact h1 { font-size: 14px; }
+  body.compact .badge-season { display: none; }
+  body.compact .data-version { display: none; }
+  body.compact .btn-reset { padding: 4px 8px; font-size: 11px; border-radius: 8px; }
+  body.compact .card { padding: 8px; border-radius: 10px; }
+  body.compact .pool-card { margin-bottom: 8px; }
+  body.compact .sec-head { margin-bottom: 6px; }
+  body.compact .sec-title { font-size: 13px; }
+  body.compact .sec-sub { font-size: 10.5px; }
+  body.compact .pool-line { font-size: 10.5px; margin: 4px 0 6px; }
+  body.compact .mode-tabs { margin-bottom: 6px; padding-bottom: 2px; }
+  body.compact .mode-pill { padding: 4px 9px; font-size: 11.5px; }
+  body.compact .map-grid { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  body.compact .map-grid::-webkit-scrollbar { display: none; }
+  body.compact .map-btn { flex: 0 0 auto; min-width: 84px; padding: 5px 7px; border-radius: 9px; }
+  body.compact .map-name { font-size: 11.5px; margin: 0; }
+  body.compact .map-en { display: none; }
+  body.compact .map-info-bar { margin-top: 6px; padding: 5px 7px; font-size: 10.5px; gap: 1px; }
+  body.compact .map-desc { display: none; }
+  body.compact .controls-row { margin-bottom: 8px; }
+  body.compact .seg { padding: 2px; border-radius: 8px; }
+  body.compact .seg button { padding: 4px 6px; font-size: 11px; border-radius: 6px; }
+  body.compact .controls-row .seg { flex: 1 1 100%; }
+  body.compact .controls-row .seg button { flex: 1 1 0; }
+  body.compact .draft-group { margin-bottom: 8px; }
+  body.compact .draft-label { font-size: 11px; margin-bottom: 4px; }
+  body.compact .slot-chip { padding: 3px 7px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
+  body.compact .slot-chip .pt { width: 18px !important; height: 18px !important; border-radius: 5px; }
+  body.compact .ban-box { gap: 4px; margin-top: 6px; }
+  body.compact .ban-row { padding: 3px 5px; font-size: 11px; gap: 4px; }
+  body.compact .ban-row button { padding: 3px 8px; font-size: 11px; }
+  body.compact .fact-line { padding: 6px 8px; font-size: 11.5px; margin-bottom: 6px; }
+  body.compact .rec-list { gap: 6px; }
+  body.compact .rec-card { padding: 8px; border-radius: 10px; }
+  body.compact .rec-top { margin-bottom: 4px; gap: 4px; }
+  body.compact .rec-name { font-size: 14px; }
+  body.compact .rec-role { font-size: 10px; padding: 1px 5px; }
+  body.compact .rec-score { font-size: 13px; }
+  body.compact .rec-name-wrap { gap: 5px; }
+  body.compact .rec-name-wrap .pt { width: 28px !important; height: 28px !important; margin-right: 2px; }
+  body.compact .rec-rank { width: 19px; height: 19px; font-size: 12px; border-radius: 5px; }
+  body.compact .reason-pill { font-size: 10.5px; padding: 2px 6px; }
+  body.compact .rec-reasons { margin-bottom: 5px; gap: 4px; }
+  body.compact .build-row { margin-bottom: 5px; gap: 4px; }
+  body.compact .build-pill { font-size: 10.5px; padding: 3px 6px; }
+  body.compact .playstyle-box { padding: 6px 7px; font-size: 11px; }
+  body.compact .playstyle-box .ps-title { display: none; }
+  body.compact .trio-box { margin-top: 6px; padding: 6px 8px; font-size: 11px; }
+  body.compact .trio-box div { font-size: 10.5px; }
+  body.compact .hint-bar { font-size: 10.5px; margin-top: 8px; }
+  body.compact .modal { max-height: 92vh; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+  body.compact .brawler-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  body.compact .b-item { padding: 5px 3px; border-radius: 8px; }
+  body.compact .b-item .b-name { font-size: 11.5px; }
+  body.compact .b-item .b-meta { font-size: 9.5px; }
+  body.compact .b-item .pt { width: 26px !important; height: 26px !important; }
+  body.compact .search-input { padding: 6px 9px; font-size: 12.5px; margin-bottom: 6px; }
+  body.compact .modal-head h2 { font-size: 14px; }
+
+  @media (max-width: 420px) {
+    .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
+    header { gap: 4px; margin-bottom: 6px; }
+    h1 { font-size: 14px; }
+    .badge-season { display: none; }
+    .card { padding: 8px; border-radius: 10px; }
+    .pool-card { margin-bottom: 8px; }
+    .sec-head { margin-bottom: 6px; }
+    .sec-title { font-size: 13px; }
+    .mode-tabs { margin-bottom: 6px; padding-bottom: 2px; }
+    .mode-pill { padding: 4px 9px; font-size: 11.5px; }
+    .map-grid { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .map-grid::-webkit-scrollbar { display: none; }
+    .map-btn { flex: 0 0 auto; min-width: 84px; padding: 5px 7px; border-radius: 9px; }
+    .map-name { font-size: 11.5px; margin: 0; }
+    .map-en { display: none; }
+    .map-info-bar { margin-top: 6px; padding: 5px 7px; font-size: 10.5px; gap: 1px; }
+    .controls-row .seg { flex: 1 1 100%; }
+    .controls-row .seg button { flex: 1 1 0; padding: 4px 6px; font-size: 11px; }
+    .slot-chip { padding: 3px 7px; font-size: 11.5px; }
+    .rec-card { padding: 8px; }
+    .rec-name { font-size: 14px; }
+    .playstyle-box .ps-title { display: none; }
+    .playstyle-box { padding: 6px 7px; font-size: 11px; }
+    .hint-bar { font-size: 10.5px; }
+  }
 </style>
 </head>
 <body>
@@ -589,68 +560,103 @@
       <h1>브롤스타즈 밴픽 도우미</h1>
       <span class="data-version" id="dataVersion"></span>
     </div>
-    <button class="btn-reset" id="btnReset">새 판 초기화</button>
+    <div class="head-actions">
+      <button class="btn-reset btn-install" id="btnInstall">설치</button>
+      <button class="btn-reset" id="btnCompact" title="260~380px 플로팅 창용 초컴팩트 레이아웃">플로팅</button>
+      <button class="btn-reset" id="btnReset">새 판</button>
+    </div>
   </header>
 
+  <!-- 0. 내 풀: 태그로 11레벨 풀 받기 / 전체 만렙 -->
+  <section class="card pool-card">
+    <div class="pool-head">
+      <div class="sec-title">🎯 내 풀 <span class="pool-badge all" id="poolBadge">전체</span></div>
+      <div class="seg" id="poolSeg">
+        <button data-pool="all" class="active">전체 109종</button>
+        <button data-pool="mine">내 11렙만</button>
+      </div>
+    </div>
+    <div class="pool-line" id="poolLine"></div>
+    <div class="pool-actions">
+      <button class="btn-reset" id="btnTagPanel">태그로 갱신</button>
+      <button class="btn-reset" id="btnPoolEdit">11렙 풀 편집 (<span id="poolCount">0</span>)</button>
+    </div>
+    <div class="pool-panel" id="poolPanel" style="display:none;">
+      <div class="panel-grid">
+        <label class="field">플레이어 태그 (# 없이)
+          <input type="text" id="tagInput" placeholder="예: 2AB3CD4EF" autocomplete="off" spellcheck="false" inputmode="latin">
+        </label>
+        <label class="field">API 주소 (비워 두면 기본값)
+          <input type="text" id="apiBaseInput" placeholder="https://indev.asuscomm.com/bsro-api" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="pool-actions" style="margin-top:8px;">
+        <button class="btn-reset" id="btnLoadTag">태그 불러오기</button>
+        <button class="btn-reset" id="btnAll11">전부 11렙</button>
+        <button class="btn-reset" id="btnNone11">전부 해제</button>
+      </div>
+      <div class="pool-status" id="poolStatus"></div>
+      <div class="pool-grid" id="poolGrid"></div>
+    </div>
+  </section>
+
   <div class="layout">
-    <!-- Left: Map & Draft Board -->
-    <div class="col">
-      <section class="card" style="margin-bottom:14px;">
-        <div class="sec-head">
-          <div class="sec-title">🗺️ 1. 맵 선택</div>
-          <div class="sec-sub">시즌 24개 공식 풀</div>
-        </div>
-        <div class="mode-tabs" id="modeTabs"></div>
-        <div class="map-grid" id="mapGrid"></div>
-        <div class="map-info-bar" id="mapInfoBar"></div>
-      </section>
+    <!-- 1. 맵 -->
+    <section class="card map-card">
+      <div class="sec-head">
+        <div class="sec-title">🗺️ 1. 맵</div>
+        <div class="sec-sub">시즌 24개 공식 풀</div>
+      </div>
+      <div class="mode-tabs" id="modeTabs"></div>
+      <div class="map-grid" id="mapGrid"></div>
+      <div class="map-info-bar" id="mapInfoBar"></div>
+    </section>
 
-      <section class="card">
-        <div class="sec-head">
-          <div class="sec-title">⚔️ 2. 중간 밴픽 입력</div>
-          <div class="sec-sub">슬롯을 눌러 선택</div>
-        </div>
+    <!-- 3. 추천 (플로팅 창에서도 위쪽에 바로 보이도록 맵 다음에 둔다) -->
+    <section class="card rec-card">
+      <div class="sec-head">
+        <div class="sec-title">🎯 2. 최적 픽</div>
+        <div class="sec-sub" id="recContext">전체 109종</div>
+      </div>
+      <div class="fact-line" id="factLine"></div>
+      <div class="rec-list" id="recList"></div>
+      <div class="trio-box" id="trioBox"></div>
+    </section>
 
-        <div class="controls-row">
-          <div class="seg" id="turnSeg">
-            <button data-turn="early" class="active">선픽 / 초반</button>
-            <button data-turn="late">후픽 / 막픽</button>
-          </div>
-          <div class="seg" id="rankSeg">
-            <button data-rank="mid" class="active">다이아~신화</button>
-            <button data-rank="high">전설~마스터+</button>
-          </div>
+    <!-- 2. 밴픽 입력 -->
+    <section class="card draft-card">
+      <div class="sec-head">
+        <div class="sec-title">⚔️ 3. 밴픽 입력</div>
+        <div class="sec-sub">슬롯을 눌러 선택</div>
+      </div>
+      <div class="controls-row">
+        <div class="seg" id="phaseSeg">
+          <button data-phase="early" class="active">선픽 1~2</button>
+          <button data-phase="mid">일반 3~4</button>
+          <button data-phase="late">막픽 5~6</button>
         </div>
+      </div>
 
-        <div class="draft-group">
-          <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
-          <div class="slots-row" id="banSlots"></div>
-          <div class="quick-bans" id="quickBans"></div>
-        </div>
+      <div class="draft-group">
+        <div class="draft-label ban"><span>🚫 밴 (최대 6)</span><span id="banCount">0/6</span></div>
+        <div class="slots-row" id="banSlots"></div>
+        <div class="ban-box" id="banBox"></div>
+      </div>
 
-        <div class="draft-group">
-          <div class="draft-label ally"><span>🟦 우리 팀 픽 (이미 뽑은 아군)</span><span id="allyCount">0/2</span></div>
-          <div class="slots-row" id="allySlots"></div>
-        </div>
+      <div class="draft-group">
+        <div class="draft-label ally"><span>🟦 우리 팀 픽</span><span id="allyCount">0/2</span></div>
+        <div class="slots-row" id="allySlots"></div>
+      </div>
 
-        <div class="draft-group" style="margin-bottom:0;">
-          <div class="draft-label enemy"><span>🟥 상대 팀 픽 (보이는 적군)</span><span id="enemyCount">0/3</span></div>
-          <div class="slots-row" id="enemySlots"></div>
-        </div>
-      </section>
-    </div>
+      <div class="draft-group" style="margin-bottom:0;">
+        <div class="draft-label enemy"><span>🟥 상대 팀 픽</span><span id="enemyCount">0/3</span></div>
+        <div class="slots-row" id="enemySlots"></div>
+      </div>
+    </section>
+  </div>
 
-    <!-- Right: Recommendation & Playstyle -->
-    <div class="col">
-      <section class="card">
-        <div class="sec-head">
-          <div class="sec-title">🎯 3. 최적 픽 & 플레이스타일</div>
-          <div class="sec-sub" id="recContext">만렙 · 전체 브롤러 기준</div>
-        </div>
-        <div class="rec-list" id="recList"></div>
-        <div class="trio-box" id="trioBox"></div>
-      </section>
-    </div>
+  <div class="hint-bar" id="hintBar">
+    📱 <b>플로팅 창으로 쓰기</b> — 안드로이드 크롬에서 <b>설치</b>(또는 메뉴 → 홈 화면에 추가) 후, 최근 앱 목록에서 bsro 아이콘을 길게 눌러 <b>'팝업 화면으로 열기'</b>를 고르면 게임 옆에 작게 띄울 수 있습니다. 폭 380px 이하는 자동으로 초컴팩트로 바뀝니다.
   </div>
 </div>
 
@@ -667,10 +673,10 @@
   </div>
 </div>
 
+<div id="loadStatus">데이터 불러오는 중…</div>
 
 <script src="engine.js"></script>
 <script src="app.js"></script>
-<div id="loadStatus">데이터 불러오는 중…</div>
 <script>window.addEventListener('error',e=>{var s=document.getElementById('loadStatus');if(s){s.textContent='오류: '+e.message;s.classList.add('err');s.style.display='block';}});</script>
 </body>
 </html>

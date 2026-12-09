@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "bsro · 브롤스타즈 경쟁전 밴픽 도우미",
+  "short_name": "bsro",
+  "description": "브롤스타즈 경쟁전 밴픽 도우미. 24개 맵 실측 승률·상성·시너지로 추천하고, 내 태그로 11레벨 풀만 골라 줍니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["minimal-ui", "standalone"],
+  "orientation": "any",
+  "background_color": "#0f131a",
+  "theme_color": "#0f131a",
+  "categories": ["games", "utilities"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "경쟁전 밴픽 시작", "short_name": "밴픽", "url": "./", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

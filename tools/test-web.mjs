@@ -49,6 +49,8 @@ const $ = (s) => window.document.querySelector(s);
 const $$ = (s) => [...window.document.querySelectorAll(s)];
 const body = window.document.body;
 const tick = () => new Promise(r => setTimeout(r, 30));
+// 플로팅 2단계 '상대 넣기'로 전환(모달 없이 그리드가 상대 팀에 꽂히게)
+const page_set_enemy = () => { const b = $('#pickTargetSeg button[data-target="enemy"]'); if (b) b.onclick(); };
 const fail = [];
 const check = (name, cond, extra = '') => {
   console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : ''));
@@ -69,11 +71,25 @@ check('top1 has portrait', !!$('#recList .rec-card.top1 img.pt'));
 check('trio box filled', $('#trioBox').textContent.includes('3인 조합'));
 check('3 phase buttons', $$('#phaseSeg button').length === 3);
 check('fact line has best pick', /최적 픽/.test($('#factLine').textContent), $('#factLine').textContent.slice(0, 60));
+
+// ── 첫 방문 상태: 내 풀 대문 · 모드 6개 선택기 · 설정은 접힘 ──────────
+check('상단 유틸은 아이콘 보조 바', $$('.head-actions .ico-btn').length >= 3 &&
+  $$('.head-actions .ico-btn .ico').length >= 3);
+check('첫 방문은 내 풀 대문', !$('#poolHero').classList.contains('hidden') &&
+  $('#poolSummary').classList.contains('hidden'));
+check('대문에 QR·태그 입력', !!$('#poolHero #qrFile') && !!$('#poolHero #tagInput') && !!$('#poolHero #btnLoadTag'));
+check('설정은 기본으로 접혀 있음', $('#poolPanel').style.display === 'none');
+check('모드 6개 큰 카드(룰 설명 포함)', $$('#modeTabs button.mode-pill').length === 6 &&
+  $$('#modeTabs .mp-rule').length === 6);
+check('첫 방문은 모드 선택기(모드 카드 보임)', !$('#modeTabs').hidden && $('#modeBanner').hidden);
+
 console.log('  recs:', $$('#recList .rec-name').map(e => e.textContent).join(', '));
 
 // ── 지형 특성(맵 태그 기반 이유) ────────────────────────────────────────
-check('맵 지형 한 줄(부쉬·중근거리)', /지형/.test($('#mapInfoBar').textContent) && /부쉬 밀집/.test($('#mapInfoBar').textContent),
+check('맵 지형 한 줄(부쉬·중근거리)', !!$('#mapInfoBar .mi-terrain') && /부쉬 밀집/.test($('#mapInfoBar').textContent),
   $('#mapInfoBar').textContent.replace(/\s+/g, ' ').slice(0, 90));
+check('맵 핵심 전략은 크게, 출처·표본은 작게', !!$('#mapInfoBar .mi-strategy') && !!$('#mapInfoBar .mi-meta') &&
+  /실측 상위 4픽/.test($('#mapInfoBar .mi-meta').textContent));
 check('추천 이유에 지형 가점 근거', [...$$('#recList .reason-pill')].some(e => /^✓ 지형 /.test(e.textContent)),
   [...$$('#recList .reason-pill')].map(e => e.textContent).join(' / '));
 
@@ -472,6 +488,58 @@ $$('#modeTabs button')[0].onclick();
 await tick();
 check('engine.tipFor 노출', typeof engineMod.tipFor === 'function' && typeof engineMod.modeLeak === 'function');check('modeLeak: 젬 그랩에 금고 → 걸림', engineMod.modeLeak('금고 딜을 넣으세요', 'gem') === '금고');
 check('modeLeak: 젬 그랩에 보석 → 통과', engineMod.modeLeak('보석을 챙기세요', 'gem') === '');
+
+// ── 새 정보 구조: 대문 → 요약 바, 모드 큰 카드 → 배너 + 맵 큰 카드 ──────
+// 3) 모드 6개 큰 카드 ↔ 선택 배너 + 맵 카드
+$$('#modeTabs button')[3].onclick();      // 브롤 볼
+await tick();
+check('모드를 고르면 배너 + 맵 카드', !$('#modeBanner').hidden && $('#modeTabs').hidden && !$('#mapGrid').hidden);
+check('배너에 선택된 모드 이름', /브롤 볼/.test($('#modeBannerName').textContent), $('#modeBannerName').textContent);
+check('맵 카드가 지형을 보여 줌', $$('#mapGrid .map-terr').length === 4 &&
+  $('#mapGrid .map-terr').textContent.trim().length > 0, $('#mapGrid .map-terr') && $('#mapGrid .map-terr').textContent);
+check('모드별 프라이머리 컬러 적용(data-mode)', body.dataset.mode === 'ball', body.dataset.mode);
+$('#modeBanner').onclick();
+await tick();
+check('배너 누르면 모드 6개 선택 화면으로 복귀', !$('#modeTabs').hidden && $('#modeBanner').hidden);
+$$('#modeTabs button')[0].onclick();
+await tick();
+
+// 4) 밴 18칸 = 메이저 17 + 🔍 검색
+check('메이저 그리드 17칸 + 검색 타일 = 18칸', $$('#banMajor .mj').length === 18 &&
+  $$('#banMajor [data-mj]').length === 17 && $$('#banMajor .mj-search').length === 1,
+  `${$$('#banMajor [data-mj]').length}+search`);
+check('아군/상대도 17+검색', $$('#allyMajor [data-mj]').length === 17 && $$('#allyMajor .mj-search').length === 1 &&
+  $$('#enemyMajor [data-mj]').length === 17 && $$('#enemyMajor .mj-search').length === 1);
+check('밴 가이드 한 줄', /TOP 3/.test($('#banGuide').textContent) && /17종/.test($('#banGuide').textContent));
+$('#banMajor .mj-search').onclick();
+await tick();
+check('검색 타일 → 검색 모달', $('#modalBackdrop').classList.contains('open') && /밴/.test($('#modalTitle').textContent),
+  $('#modalTitle').textContent);
+$('#btnCloseModal').onclick();
+await tick();
+
+// 5) 기어 각주 — '기어 자유'는 없고, 맨 아래 작은 각주 한 줄
+check('카드 제목에 "기어 자유" 없음', $$('.ps-title').every(e => !/기어/.test(e.textContent)),
+  $$('.ps-title')[0] && $$('.ps-title')[0].textContent);
+check('추천 영역 맨 아래 기어 각주(피해+보호막)', /피해 \+ 보호막/.test($('#gearNote').textContent) &&
+  /알빠 아님/.test($('#gearNote').textContent), $('#gearNote').textContent.slice(0, 40));
+
+// 6) 내 픽 번호 기대치가 맞으면 추천 화면으로 자동 전환
+//    (jsdom 은 레이아웃이 없어 플로팅 모드를 직접 켜서 확인한다)
+if (!body.classList.contains('compact')) { $('#btnCompact').onclick(); await tick(); }
+$$('#slotSeg button')[2].onclick();       // 3번 픽 = 아군 1 · 상대 1 기대
+await tick();
+check('3번 픽 기대치 (아군 1·상대 1)', /아군 1·상대 1/.test($('#slotHint').textContent), $('#slotHint').textContent);
+$('#allyMajor [data-mj]').onclick();
+await tick();
+check('아군만 넣었을 땐 자동 전환 안 함', body.dataset.step !== '3', body.dataset.step);
+page_set_enemy();
+$('#enemyMajor [data-mj]').onclick();
+await tick();
+check('기대치를 다 찾으면 추천으로 자동 전환', body.dataset.step === '3', body.dataset.step);
+if (body.classList.contains('compact')) { $('#btnCompact').onclick(); await tick(); }
+$('#btnReset').onclick();
+await tick();
 
 // ── 입력 중 재렌더·모드 전환 잠금(키보드 보호) ──────────────────────────
 // 검색어를 처도 검색창 노드가 그대로여야 안드로이드 키보드/IME 가 안 끊긴다.

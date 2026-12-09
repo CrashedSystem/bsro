@@ -15,7 +15,8 @@
     apiBase: 'bsro_api_v2',
     compact: 'bsro_compact_v2',
     free: 'bsro_free_v3',
-    metaCache: 'bsro_meta_cache'
+    metaCache: 'bsro_meta_cache',
+    hero: 'bsro_hero_v1'
   };
 
   const POOL_MIN_POWER = 11;
@@ -55,8 +56,12 @@
     slot: null,
     // 픽/밴 선택 목록 정렬: reco(맵 실측 추천순) | korean(가나다) | role(역할군)
     sort: 'reco',
+    // 픽 번호는 처음 것만 — 고른 뒤 다시 방문해도 6개 모드 선택 화면으로 돌아가지 않는다.
+    modePicker: !localStorage.getItem(LS.map),
     // 플로팅 2단계에서 메이저 원탭 그리드가 꽂히는 팀
     pickTarget: 'ally',
+    // 대문(히어로)를 보여 줬는지 — 처음 한 번만 크게 보여 준다
+    heroDismissed: localStorage.getItem(LS.hero) === '1',
     // 모달 검색창 포커스 여부(포커스 중에는 메이저 메타 그리드를 접어 검색 결과를 위로 올린다)
     searchFocus: false
   };
@@ -304,12 +309,27 @@
     document.getElementById('poolLine').innerHTML = line;
 
     $('apiBaseInput').value = state.apiBase;
-    if (document.activeElement !== $('tagInput')) $('tagInput').value = state.tag;
+    // 태그 입력칸은 두 곳(대문 히어로·설정 시트)에 있다 — 같은 값을 보여 준다.
+    tagInputs().forEach(inp => { if (document.activeElement !== inp) inp.value = state.tag; });
     const st = $('poolStatus');
     st.className = 'pool-status ' + (state.tagStatusKind || '');
     st.textContent = state.tagStatus ||
       `태그를 넣으면 ${defaultApiBase()}/v1/players/%23TAG 에서 내 브롤러를 받아 파워 11만 남깁니다. ` +
       `API 가 막혀도 아래 목록에서 직접 체크하면 그대로 동작합니다.`;
+    const st2 = $('poolStatus2');
+    if (st2) {
+      st2.className = st.className;
+      st2.textContent = st.textContent;
+    }
+
+    // 정보 계층: 설정 전에는 히어로만, 설정 뒤에는 요약 바만.
+    // (히어로는 처음 한 번만 — 한 번 닫으면 다시 크게 띄우지 않는다)
+    const hero = $('poolHero'), sum = $('poolSummary');
+    if (hero && sum) {
+      const showHero = !poolConfigured() && !state.heroDismissed;
+      hero.classList.toggle('hidden', !showHero);
+      sum.classList.toggle('hidden', showHero);
+    }
 
     // 11렙 편집 그리드: 내 풀 → 맵 승률 순
     const cur = model.mapById[state.mapId];
@@ -370,28 +390,45 @@
 
   function renderModes() {
     const el = $('modeTabs');
-    el.innerHTML = model.meta.modes.map(m =>
-      `<button type="button" class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">${esc(m.name)}</button>`
-    ).join('');
+    el.innerHTML = model.meta.modes.map(m => {
+      const info = E.MODE_RULE[m.id] || {};
+      return `<button type="button" class="mode-pill ${m.id === state.mode ? 'active' : ''}" data-mode="${esc(m.id)}">` +
+        `<span>${esc(m.name)}</span><span class="mp-rule">${esc(info.rule || '')}</span></button>`;
+    }).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         state.mode = btn.dataset.mode;
         const first = model.maps.find(x => x.mode === state.mode);
         if (first) { state.mapId = first.id; localStorage.setItem(LS.map, state.mapId); }
+        state.modePicker = false;      // 고른 뒤에는 배너 + 맵 4개
         renderAll();
       };
     });
+    // 선택된 모드 배너 — 누르면 6개 모드 선택 화면으로 되돌아간다.
+    const banner = $('modeBanner');
+    const info = E.MODE_RULE[state.mode] || {};
+    if ($('modeBannerName')) $('modeBannerName').textContent = info.ko || modeName(state.mode);
+    if ($('modeBannerRule')) $('modeBannerRule').textContent = info.rule || '';
+    if (banner) banner.onclick = () => { state.modePicker = true; renderAll(); };
+  }
+
+  function modeName(id) {
+    const m = (model.meta.modes || []).filter(x => x.id === id)[0];
+    return m ? m.name : id;
   }
 
   function renderMaps() {
     const el = $('mapGrid');
     const list = model.maps.filter(m => m.mode === state.mode);
-    el.innerHTML = list.map(m => `
+    el.innerHTML = list.map(m => {
+      const terr = E.terrainInfo(model, m.id);
+      return `
       <button type="button" class="map-btn ${m.id === state.mapId ? 'active' : ''}" data-id="${esc(m.id)}">
         <div class="map-name">${esc(m.ko)}</div>
         <div class="map-en">${esc(m.en)}</div>
-      </button>
-    `).join('');
+        <div class="map-terr">${esc(terr.text)}</div>
+      </button>`;
+    }).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
         state.mapId = btn.dataset.id;
@@ -399,9 +436,8 @@
         renderAll();
       };
     });
-    // 선택된 맵이 가로 스크롤 밖에 있으면 **그 줄 안에서만** 보이게 한다.
-    // scrollIntoView 는 조상인 페이지까지 스크롤해서, 다른 버튼을 누를 때마다 화면이
-    // 맨 위로 튀었다(모바일에서 제보된 증상). 컨테이너 scrollLeft 만 만진다.
+    // 선택된 맵이 스크롤 밖이면 **그 줄 안에서만** 보이게 한다(예전에는 scrollIntoView 로
+    // 페이지까지 굴려서 버튼마다 화면이 위로 튀었다). 큰 카드 2×2 라 실제로는 거의 안 쓰인다.
     const act = el.querySelector('.map-btn.active');
     if (act && el.scrollWidth > el.clientWidth + 1) {
       const left = act.offsetLeft - (el.clientWidth - act.offsetWidth) / 2;
@@ -410,17 +446,25 @@
       if (!visible) el.scrollLeft = Math.max(0, left);
     }
 
+    // 모드 선택기 ↔ 배너(선택된 모드) + 맵 4개 전환
+    const picking = !!state.modePicker;
+    document.body.dataset.mode = state.mode;                 // 모드별 프라이머리 컬러
+    const tabs = $('modeTabs'), banner = $('modeBanner'), info = $('mapInfoBar');
+    if (tabs) tabs.hidden = !picking;
+    if (banner) banner.hidden = picking;
+    if (picking) { el.hidden = true; if (info) info.hidden = true; }
+    else { el.hidden = false; if (info) info.hidden = false; }
+
     const cur = model.mapById[state.mapId];
     const mm = (model.meta.mapMeta || {})[cur.id] || {};
     const topKo = cur.top.slice(0, 4).map(id => ko(id)).join(' · ');
     const terr = E.terrainInfo(model, cur.id);
     const src = mm.src === 'draftlookout' ? 'Draft Lookout 랭크전' : '랭크전';
+    // 핵심(지형·전략)은 크게, 출처·표본 같은 부가 메타는 아주 작게.
     $('mapInfoBar').innerHTML = `
-      <div class="mi-top"><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
-      ${terr.tags.length ? `<div class="mi-terrain"><strong>지형:</strong> ${esc(terr.text)} <span class="mi-why">— ${esc(terr.why)}</span></div>` : ''}
-      <div class="map-desc" style="color:var(--muted)">${esc(cur.desc)}</div>
-      <div class="mi-src" style="color:var(--muted)">${esc(src)} ${esc(mm.winRange || '')}</div>
-      <div class="mi-sample" style="color:var(--muted)">표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
+      ${terr.tags.length ? `<div class="mi-terrain">🌿 ${esc(terr.text)} <span class="mi-why">${esc(terr.why)}</span></div>` : ''}
+      <div class="mi-strategy">${esc(cur.desc)}</div>
+      <div class="mi-meta"><strong>실측 상위 4픽</strong> ${esc(topKo)} · ${esc(src)} ${esc(mm.winRange || '')} · 표본 ${mm.sets ? E.fmtSets(mm.sets) : '-'} · 소표본 50% 보정</div>
     `;
   }
 
@@ -555,18 +599,19 @@
     if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '🔍 상대 브롤러 이름 검색' : '🔍 아군 브롤러 이름 검색';
   }
 
-  // 맵의 픽률×승률 상위 18종을 초상화 그리드로. used 는 디밍, 슬롯이 차면 탭 무시.
+  // 맵의 픽률×승률 상위 **17종**을 초상화 그리드로 + 18번째 칸은 🔍 검색 타일.
+  // used 는 디밍, 슬롯이 차면 탭 무시. 6×3 = 18칸이 딱 맞는다.
   function renderMajor(kind, elId, limit) {
     const el = $(elId);
     if (!el || !model) return;
     const cur = model.mapById[state.mapId];
-    const rows = E.majorMeta(model, cur.id, 18);
+    const rows = E.majorMeta(model, cur.id, 17);
     const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
     const slots = kind === 'ban' ? state.bans : kind === 'ally' ? state.allies : state.enemies;
     const full = slots.length >= limit;
     const head = kind === 'ban' ? '초상화 원탭 밴' : '초상화 원탭 픽';
     el.innerHTML =
-      `<div class="major-head">⚡ 메이저 메타 18 <span>${head} · 픽률×승률${full ? ' · 슬롯 가득 참' : ''}</span></div>` +
+      `<div class="major-head">⚡ 메이저 메타 17 <span>${head} · 픽률×승률${full ? ' · 슬롯 가득 참' : ''}</span></div>` +
       `<div class="major-grid">` + rows.map(r => {
         const b = model.byId[r.id];
         const isUsed = used.has(r.id);
@@ -574,9 +619,15 @@
           `${isUsed ? ' disabled aria-disabled="true"' : ''}` +
           ` title="${esc(b.ko)} · 맵 승률 ${r.wr.toFixed(1)}% · 픽률 ${r.share.toFixed(1)}%">` +
           `${portrait(b, 30)}<span class="mj-n">${esc(b.ko)}</span><span class="mj-w">${r.wr.toFixed(0)}%</span></button>`;
-      }).join('') + `</div>`;
+      }).join('') +
+      `<button type="button" class="mj mj-search" data-mj-search="${esc(kind)}" title="이름으로 전체 109종에서 찾기">` +
+      `<span class="mj-ico">🔍</span><span class="mj-n">검색</span></button>` +
+      `</div>`;
     el.querySelectorAll('[data-mj]').forEach(btn => {
       btn.onclick = () => addMajor(kind, limit, btn.dataset.mj);
+    });
+    el.querySelectorAll('[data-mj-search]').forEach(btn => {
+      btn.onclick = () => openModal(btn.dataset.mjSearch);
     });
   }
 
@@ -586,7 +637,25 @@
     slots.push(id);
     renderAll();
     // 밴 6개를 다 채우면 플로팅에서는 다음 단계(아군/상대)로 넘겨 준다.
-    if (kind === 'ban' && state.bans.length >= limit && isCompact() && state.step === 1) goStep(2);
+    if (kind === 'ban' && state.bans.length >= limit && isCompact() && state.step === 1) { goStep(2); return; }
+    // 아군/상대가 "내 픽 번호"가 기대하는 수만큼 찾으면 알아서 추천으로 넘어간다.
+    maybeAutoAdvance();
+  }
+
+  // ── 기대 픽 수가 찾으면 자동으로 추천 화면 ─────────────────────────────
+  // 내 픽 번호(1~6)는 그 시점의 아군·상대 인원을 정해 준다(DRAFT). 픽을 넣어 기대치가
+  // 맞는 순간, 스텝 버튼을 따로 누르지 않아도 추천으로 넘어간다.
+  let lastAutoKey = '';
+  function maybeAutoAdvance() {
+    if (!isCompact() || inputFocused() || !state.slot) return;
+    const d = DRAFT[state.slot];
+    if (!d) return;
+    if (state.allies.length !== d.allies || state.enemies.length !== d.enemies) return;
+    const key = state.slot + ':' + state.allies.length + ':' + state.enemies.length;
+    if (key === lastAutoKey) return;
+    lastAutoKey = key;
+    if (state.step === 2) goStep(3);
+    else if (state.step === 1) goStep(3);   // 밴만 하고 픽을 바로 넣은 경우
   }
 
   const PHASE_LABEL = { early: '선픽 1~2픽 기준', mid: '일반 3~4픽 기준', late: '막픽 5~6픽 기준' };
@@ -681,7 +750,7 @@
             ${ownPill}
           </div>
           <div class="playstyle-box">
-            <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준 · 기어 자유)</div>
+            <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준)</div>
             <div>${esc(item.tip || item.tactic || b.style || '')}</div>
           </div>
         </div>`;
@@ -819,6 +888,7 @@
         if (state.modalTarget === 'enemy' && state.enemies.length < 3) state.enemies.push(id);
         closeModal();
         renderAll();
+        maybeAutoAdvance();
       };
     });
   }
@@ -963,9 +1033,59 @@
     return { pool, owned, matched, name: (json && json.name) || '' };
   }
 
+  // ── 태그 입력칸(히어로·설정 시트 두 곳) ─────────────────────────────
+  function tagInputs() {
+    return ['tagInput', 'tagInput2'].map(id => $(id)).filter(Boolean);
+  }
+  function activeTagInput() {
+    const list = tagInputs();
+    const focused = list.filter(el => el === document.activeElement)[0];
+    if (focused) return focused;
+    // 사용자가 마지막으로 만진 입력칸(같은 값이 아니라 그 칸에 새로 친 태그를 쓴다)
+    if (state.lastTagInput && state.lastTagInput.isConnected) return state.lastTagInput;
+    // 없으면 값이 들어 있는 칸을 찾는다(히어로·설정 시트 둘 중 하나).
+    const withValue = list.filter(el => String(el.value || '').trim())[0];
+    if (withValue) return withValue;
+    const panel = $('poolPanel');
+    const open = panel && panel.style.display !== 'none';
+    return (open ? $('tagInput2') : $('tagInput')) || list[0] || null;
+  }
+
+  // 내 풀이 잡혔는가(태그 또는 저장된 11렙 풀이 있으면 '설정됨')
+  function poolConfigured() {
+    return state.pool.length > 0 || !!state.tag;
+  }
+
+  // 🔄 새로고침 — 바깥 요약 바의 유일한 주얻벽션.
+  //   태그가 있으면 11렙 풀을 다시 조회(새로 산·올린 상글 반영),
+  //   없으면 데이터(meta.json)를 다시 읽는다. 서비스워커가 있으면 업데이트도 확인한다.
+  async function refreshPool() {
+    if (state.tag) {
+      await loadTag();
+      if (!state.tagStatus || state.tagStatusKind === 'err') return;
+      state.tagStatus = '🔄 새로고침 됨 — ' + state.tagStatus;
+    } else {
+      await load();
+    }
+    try {
+      const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      if (reg) reg.update();
+    } catch (e) {}
+  }
+
+  function openPoolPanel(on) {
+    const panel = $('poolPanel');
+    if (!panel) return;
+    panel.style.display = on ? 'block' : 'none';
+    if (on) {
+      renderPool();
+      syncViewport();
+    }
+  }
+
   async function loadTag() {
     // 입력창에 친구 초대 링크를 통째로 붙였어도 여기서 tag= 만 뽑아 쓴다.
-    const inputEl = $('tagInput');
+    const inputEl = activeTagInput();
     if (inputEl && String(inputEl.value || '').trim()) state.tag = normTag(inputEl.value);
     const tag = normTag(state.tag);
     const base = (state.apiBase || defaultApiBase()).replace(/\/+$/, '');
@@ -1074,11 +1194,10 @@
     await loadTag();
   }
 
-  // 태그 패널을 시트로 올리고 내린다(플로팅 전용 — 넓은 화면은 카드 그대로).
+  // 태그 시트를 올리고 내린다(플로팅 전용 — 넓은 화면은 카드 그대로).
+  // 설정(풀 편집·무료 만렙)은 여기서도 자동으로 펼치지 않는다 — [⚙ 설정] 을 눌러야 열린다.
   function openPoolSheet(on) {
     document.body.classList.toggle('pool-sheet', !!on);
-    const panel = $('poolPanel');
-    if (panel) panel.style.display = on ? 'block' : 'none';
     if (on) renderPool();
   }
 
@@ -1262,7 +1381,10 @@
       applyCompact();
     };
     const pClose = $('btnPoolClose');
-    if (pClose) pClose.onclick = () => openPoolSheet(false);
+    if (pClose) pClose.onclick = () => {
+      openPoolPanel(false);
+      if (isCompact()) openPoolSheet(false);
+    };
 
     // 플로팅 2단계: 이름 검색창에 치면 그 팀의 브롤러 선택 모달을 검색어와 함께 바로 연다.
     const fs = $('floatSearch');
@@ -1273,15 +1395,17 @@
       openModal(state.pickTarget, v);
     };
 
-    // ── QR 스샷 · 클립보드 붙여넣기 ──
-    const qf = $('qrFile');
-    if (qf) qf.onchange = () => {
-      const f = qf.files && qf.files[0];
-      if (f) loadQrImage(f, 'QR 스샷');
-      qf.value = '';
-    };
-    const qp = $('btnQrPaste');
-    if (qp) qp.onclick = async () => {
+    // ── QR 스샷 · 클립보드 붙여넣기 (히어로·설정 시트 둘 다) ──
+    ['qrFile', 'qrFile2'].forEach(id => {
+      const qf = $(id);
+      if (!qf) return;
+      qf.onchange = () => {
+        const f = qf.files && qf.files[0];
+        if (f) loadQrImage(f, 'QR 스샷');
+        qf.value = '';
+      };
+    });
+    const pasteQr = async () => {
       try {
         if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('unsupported');
         const items = await navigator.clipboard.read();
@@ -1294,6 +1418,7 @@
         setQrStatus('브라우저가 클립보드 이미지 읽기를 막았습니다. 입력창을 길게 눌러 붙여넣거나 QR 파일을 올려 주세요.', true);
       }
     };
+    ['btnQrPaste', 'btnQrPaste2'].forEach(id => { const b = $(id); if (b) b.onclick = pasteQr; });
     // 문서 어디서든 이미지를 붙여넣으면(=QR 스샷) 바로 판독한다. 텍스트는 그대로 둔다.
     document.addEventListener('paste', (ev) => {
       const dt = ev.clipboardData;
@@ -1319,24 +1444,38 @@
       if (e.key === 'ArrowRight') goStep(state.step + 1);
       if (e.key === 'ArrowLeft') goStep(state.step - 1);
     });
-    $('btnTagPanel').onclick = () => {
-      const p = $('poolPanel');
-      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    // 설정 시트 열기/닫기 · 바깥 요약 바의 두 주얻벽션
+    const setPanel = $('btnPoolSettings');
+    if (setPanel) setPanel.onclick = () => {
+      const panel = $('poolPanel');
+      openPoolPanel(panel && panel.style.display === 'none');
     };
-    $('btnPoolEdit').onclick = () => {
-      $('poolPanel').style.display = 'block';
-      try { if ($('poolGrid').scrollIntoView) $('poolGrid').scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    const refreshBtn = $('btnRefreshPool');
+    if (refreshBtn) refreshBtn.onclick = refreshPool;
+    const laterBtn = $('btnHeroLater');
+    if (laterBtn) laterBtn.onclick = () => {
+      state.heroDismissed = true;
+      localStorage.setItem(LS.hero, '1');
+      renderPool();
     };
-    $('tagInput').oninput = (e) => {
-      let v = e.target.value;
-      // 친구 초대 링크/쿼리를 통째로 붙였으면 입력창을 태그만 남기고 바꿔 준다.
-      if (/[?&]tag=/i.test(v) || /^https?:\/\//i.test(v) || /^#/.test(v)) {
-        const t = normTag(v);
-        if (t) { v = t; e.target.value = t; }
-      }
-      state.tag = normTag(v);
-      localStorage.setItem(LS.tag, state.tag);
+    if ($('btnPoolEdit')) $('btnPoolEdit').onclick = () => {
+      openPoolPanel(true);
     };
+    // 태그 입력칸: 두 곳 모두 같은 state.tag 로 모은다. Enter 로 바로 조회.
+    tagInputs().forEach(inp => {
+      inp.oninput = (e) => {
+        let v = e.target.value;
+        state.lastTagInput = e.target;
+        // 친구 초대 링크/쿼리를 통째로 붙였으면 입력창을 태그만 남기고 바꿔 준다.
+        if (/[?&]tag=/i.test(v) || /^https?:\/\//i.test(v) || /^#/.test(v)) {
+          const t = normTag(v);
+          if (t) { v = t; e.target.value = t; }
+        }
+        state.tag = normTag(v);
+        localStorage.setItem(LS.tag, state.tag);
+      };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); loadTag(); } };
+    });
     $('apiBaseInput').oninput = (e) => {
       state.apiBase = e.target.value.trim();
       localStorage.setItem(LS.apiBase, state.apiBase);

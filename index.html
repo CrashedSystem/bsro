@@ -32,7 +32,19 @@
     --good: #22c55e;
     --good-dim: rgba(34, 197, 94, 0.15);
     --radius: 14px;
+    /* 모드별 프라이머리 컬러 — body[data-mode] 가 바꾼다(젬 그랩=보라 … 녹아웃=앰버).
+       화면 강조색은 전부 --accent 하나만 본다. */
+    --accent: #f5b932;
+    --accent-dim: rgba(245, 185, 50, 0.14);
   }
+
+  /* 모드별 프라이머리 컬러 */
+  body[data-mode="gem"]     { --accent: #a78bfa; --accent-dim: rgba(167, 139, 250, 0.18); }  /* 보라 */
+  body[data-mode="heist"]   { --accent: #f5b932; --accent-dim: rgba(245, 185, 50, 0.16); }   /* 금·주황 */
+  body[data-mode="bounty"]  { --accent: #22d3ee; --accent-dim: rgba(34, 211, 238, 0.16); }   /* 청록 */
+  body[data-mode="ball"]    { --accent: #38bdf8; --accent-dim: rgba(56, 189, 248, 0.16); }   /* 하늘 */
+  body[data-mode="hotzone"] { --accent: #f87171; --accent-dim: rgba(248, 113, 113, 0.16); }  /* 빨강 */
+  body[data-mode="ko"]      { --accent: #fbbf24; --accent-dim: rgba(251, 191, 36, 0.16); }   /* 앰버 */
 
   @media (prefers-color-scheme: light) {
     :root {
@@ -99,8 +111,8 @@
   }
 
   .badge-season {
-    background: var(--gold-dim);
-    color: var(--gold);
+    background: var(--accent-dim);
+    color: var(--accent);
     border: 1px solid rgba(245, 185, 50, 0.35);
     font-family: "Barlow Condensed", Pretendard, sans-serif;
     font-weight: 700;
@@ -122,7 +134,21 @@
     text-overflow: ellipsis;
   }
 
-  .head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .head-actions { display: flex; gap: 2px; flex: 0 0 auto; align-items: center; }
+
+  /* 상단 유틸(설치·플로팅·새 판)은 아이콘 중심의 조용한 보조 바 — 본 작업(맵·밴·픽)으로
+     시선이 먼저 가도록 색·크기를 낮춘다. */
+  .ico-btn {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: transparent; color: var(--muted);
+    border: 1px solid transparent; border-radius: 8px;
+    padding: 4px 7px; font-size: 11px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0; line-height: 1;
+  }
+  .ico-btn:hover { color: var(--text); border-color: var(--border); }
+  .ico-btn .ico { font-size: 12px; line-height: 1; }
+  .ico-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  @media (max-width: 560px) { .ico-btn .ico-label { display: none; } .ico-btn { padding: 6px; } }
 
   .btn-reset {
     background: var(--surface-2);
@@ -137,8 +163,8 @@
     flex-shrink: 0;
   }
   .btn-reset:active { transform: scale(0.97); }
-  .btn-reset.on { background: var(--gold); color: #111; border-color: var(--gold); }
-  .btn-install { display: none; background: var(--gold-dim); color: var(--gold); border-color: rgba(245,185,50,.5); }
+  .btn-reset.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  .btn-install { display: none; background: var(--accent-dim); color: var(--accent); border-color: rgba(245,185,50,.5); }
   .btn-install.show { display: inline-block; }
 
   .layout {
@@ -195,6 +221,57 @@
 
   /* ── 내 풀 ─────────────────────────────────────────────────────────── */
   .pool-card { margin-bottom: 14px; }
+
+  /* ── 내 풀: 대문(설정 전) / 요약 바(설정 뒤) ───────────────────────── */
+  .pool-hero.hidden, .pool-summary.hidden { display: none; }
+  .pool-hero { display: flex; flex-direction: column; gap: 8px; }
+  .pool-hero .hero-eyebrow { font-size: 11.5px; font-weight: 800; color: var(--accent); letter-spacing: -0.01em; }
+  .pool-hero .hero-title { font-family: Jua, Pretendard, sans-serif; font-size: 20px; line-height: 1.25; }
+  .pool-hero .hero-sub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .pool-hero .hero-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .pool-hero .hero-tag { display: flex; gap: 6px; }
+  .pool-hero .hero-tag input {
+    flex: 1 1 auto; min-width: 0; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); font-size: 14px; outline: none;
+  }
+  .pool-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+  .pool-summary .ps-main { min-width: 0; flex: 1 1 220px; }
+  .pool-summary .ps-actions { display: flex; gap: 6px; align-items: center; flex: 0 0 auto; }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--accent); color: #10131a; border: 1px solid var(--accent);
+    border-radius: 10px; padding: 8px 13px; font-size: 12.5px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; line-height: 1.2;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; line-height: 1.2;
+  }
+
+  /* 키보드가 올라오면 대문의 설명·버튼은 잠시 접고 태그 입력칸을 맨 위에 둔다 */
+  body.kb-open .pool-hero { gap: 4px; }
+  body.kb-open .pool-hero .hero-title,
+  body.kb-open .pool-hero .hero-sub,
+  body.kb-open .pool-hero .hero-actions,
+  body.kb-open .pool-hero .qr-faq { display: none; }
+
+  /* 밴 코너 한 줄 가이드 */
+  .ban-guide {
+    font-size: 11.5px; line-height: 1.45; color: var(--text);
+    background: var(--ban-dim); border: 1px solid rgba(249, 115, 22, 0.35);
+    border-radius: 9px; padding: 7px 9px; margin-bottom: 8px;
+  }
+  .ban-guide b { color: var(--ban); }
+
+  /* 메이저 그리드 18번째 칸 = 🔍 검색 타일 */
+  .mj.mj-search { border-style: dashed; border-color: var(--accent); color: var(--accent); justify-content: center; }
+  .mj.mj-search .mj-ico { font-size: 17px; line-height: 1; }
+
   .pool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .pool-badge {
     background: var(--good-dim); color: var(--good); border: 1px solid rgba(34,197,94,.35);
@@ -227,70 +304,108 @@
   .pool-chip.on { background: var(--good-dim); border-color: var(--good); color: var(--text); }
   /* 이달의 무료 만렙 — 경쟁전이 매달 빌려 주는 6종 */
   .free-box { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
-  .free-head { font-size: 11.5px; font-weight: 800; color: var(--gold); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .free-head { font-size: 11.5px; font-weight: 800; color: var(--accent); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
   .free-head .free-sub { font-weight: 400; color: var(--muted); font-size: 10.5px; }
   .free-grid { max-height: 28vh; }
   .free-chip { border-color: rgba(245, 185, 50, 0.35); }
-  .free-chip.on { background: var(--gold-dim); border-color: var(--gold); color: var(--text); }
-  .lv.free { background: var(--gold-dim); color: var(--gold); margin-left: 3px; }
+  .free-chip.on { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+  .lv.free { background: var(--accent-dim); color: var(--accent); margin-left: 3px; }
 
-  /* Mode pills */
+  /* ── 모드(큰 카드) → 맵(큰 카드) ─────────────────────────────────────── */
+  /* 모드 6개는 큰 카드로. 고르면 배너 1줄로 접히고 그 아래 맵 4개가 크게 펼쳐진다. */
   .mode-tabs {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     margin-bottom: 10px;
-    scrollbar-width: none;
   }
-  .mode-tabs::-webkit-scrollbar { display: none; }
+  @media (max-width: 520px) { .mode-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } }
+  .mode-tabs[hidden] { display: none; }
 
   .mode-pill {
-    flex: 0 0 auto;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--muted);
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
+    --m: var(--accent); --m-dim: var(--accent-dim);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    border: 1.5px solid color-mix(in srgb, var(--m) 38%, var(--border));
+    background: var(--m-dim);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px; font-weight: 800;
+    cursor: pointer; text-align: left;
+    min-height: 62px; min-width: 0;
   }
-  .mode-pill.active { background: var(--gold); color: #111; border-color: var(--gold); }
+  .mode-pill .mp-rule { font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.25; }
+  .mode-pill.active {
+    border-color: var(--m); background: var(--m); color: #10131a;
+    box-shadow: 0 6px 18px -10px var(--m);
+  }
+  .mode-pill.active .mp-rule { color: rgba(16, 19, 26, 0.72); }
+  .mode-pill[data-mode="gem"]     { --m: #a78bfa; --m-dim: rgba(167, 139, 250, 0.14); }
+  .mode-pill[data-mode="heist"]   { --m: #f5b932; --m-dim: rgba(245, 185, 50, 0.13); }
+  .mode-pill[data-mode="bounty"]  { --m: #22d3ee; --m-dim: rgba(34, 211, 238, 0.13); }
+  .mode-pill[data-mode="ball"]    { --m: #38bdf8; --m-dim: rgba(56, 189, 248, 0.13); }
+  .mode-pill[data-mode="hotzone"] { --m: #f87171; --m-dim: rgba(248, 113, 113, 0.13); }
+  .mode-pill[data-mode="ko"]      { --m: #fbbf24; --m-dim: rgba(251, 191, 36, 0.13); }
+
+  /* 선택된 모드 배너 = 모드 선택기로 돌아가는 버튼 */
+  .mode-banner {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: var(--accent-dim); border: 1.5px solid var(--accent);
+    border-radius: 12px; padding: 9px 12px; margin-bottom: 8px;
+    color: var(--text); cursor: pointer; text-align: left;
+  }
+  .mode-banner[hidden] { display: none; }
+  .mode-banner .mb-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--accent); flex: 0 0 auto; }
+  .mode-banner .mb-name { font-size: 15px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .mode-banner .mb-rule { font-size: 11px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-banner .mb-switch { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--accent); white-space: nowrap; flex: 0 0 auto; }
 
   .map-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  .map-grid[hidden] { display: none; }
   .map-btn {
     text-align: left;
     background: var(--surface-2);
     border: 1.5px solid var(--border);
-    border-radius: 11px;
-    padding: 9px 10px;
+    border-radius: 12px;
+    padding: 11px 12px;
     color: var(--text);
     cursor: pointer;
     transition: border-color 0.15s;
     min-width: 0;
     overflow: hidden;
   }
-  .map-btn.active { border-color: var(--gold); background: var(--gold-dim); }
-  .map-name { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .map-en { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-btn.active { border-color: var(--accent); background: var(--accent-dim); }
+  .map-name { font-size: 15.5px; font-weight: 800; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-en { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-terr { font-size: 10.5px; color: var(--accent); font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-btn.active .map-terr { color: var(--text); }
+
+  /* 맵 정보: 핵심 전략·지형을 크게, 기타 메타는 작게 */
   .map-info-bar {
     margin-top: 10px;
-    padding: 9px 11px;
-    border-radius: 10px;
+    padding: 10px 12px;
+    border-radius: 11px;
     background: var(--surface-2);
+    border: 1px solid var(--border);
     font-size: 12.5px;
     color: var(--text);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
   }
-  .map-info-bar strong { color: var(--gold); }
+  .map-info-bar[hidden] { display: none; }
+  .map-info-bar strong { color: var(--accent); }
+  .mi-terrain {
+    font-size: 14px; font-weight: 800; color: var(--accent);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .mi-terrain .mi-why { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .mi-strategy { font-size: 13.5px; font-weight: 700; color: var(--text); line-height: 1.4; }
+  .mi-meta { font-size: 10px; color: var(--muted); line-height: 1.5; }
 
   /* Controls */
   .controls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -380,7 +495,7 @@
     padding: 12px;
     position: relative;
   }
-  .rec-card.top1 { border-color: var(--gold); background: linear-gradient(135deg, var(--gold-dim), var(--surface-2) 55%); }
+  .rec-card.top1 { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-dim), var(--surface-2) 55%); }
   .rec-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .rec-name-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .rec-rank {
@@ -388,7 +503,7 @@
     font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 14px;
     background: var(--surface); color: var(--muted); flex-shrink: 0;
   }
-  .rec-card.top1 .rec-rank { background: var(--gold); color: #111; }
+  .rec-card.top1 .rec-rank { background: var(--accent); color: #111; }
   .rec-name { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lv { font-size: 10px; padding: 1px 5px; border-radius: 5px; background: var(--good-dim); color: var(--good); margin-left: 4px; vertical-align: middle; font-weight: 700; }
   .rec-role {
@@ -411,16 +526,16 @@
   .reason-pill.warn { background: var(--ban-dim); color: var(--ban); }
   .build-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .build-pill { font-size: 11.5px; padding: 4px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-  .build-pill b { color: var(--gold); font-weight: 700; }
-  .playstyle-box { background: var(--surface); border-radius: 9px; padding: 9px 10px; font-size: 12.5px; color: var(--text); border-left: 3px solid var(--gold); }
-  .playstyle-box .ps-title { font-weight: 700; font-size: 11.5px; color: var(--gold); margin-bottom: 3px; }
+  .build-pill b { color: var(--accent); font-weight: 700; }
+  .playstyle-box { background: var(--surface); border-radius: 9px; padding: 9px 10px; font-size: 12.5px; color: var(--text); border-left: 3px solid var(--accent); }
+  .playstyle-box .ps-title { font-weight: 700; font-size: 11.5px; color: var(--accent); margin-bottom: 3px; }
 
   /* 실측 팩트 한 줄 */
   .fact-line {
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
     padding: 9px 11px; margin-bottom: 10px; font-size: 12.5px; color: var(--text);
   }
-  .fact-line b { color: var(--gold); }
+  .fact-line b { color: var(--accent); }
   .fact-line .fact-sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
 
   /* ── 내 픽 번호(스네이크 드래프트) ───────────────────────────────────── */
@@ -430,7 +545,7 @@
   .slot-seg { display: flex; width: 100%; margin-top: 5px; }
   .slot-seg button { flex: 1 1 0; padding: 5px 0; font-size: 12px; }
   .slot-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
-  .slot-hint b { color: var(--gold); }
+  .slot-hint b { color: var(--accent); }
   .slot-hint .warn { color: var(--ban); }
   .draft-label .expect { font-size: 10px; color: var(--muted); font-weight: 600; margin-right: 5px; }
 
@@ -438,7 +553,7 @@
   .major-box { margin-top: 8px; }
   .major-head {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    font-size: 11px; font-weight: 800; color: var(--gold); margin-bottom: 5px;
+    font-size: 11px; font-weight: 800; color: var(--accent); margin-bottom: 5px;
   }
   .major-head span { font-weight: 400; color: var(--muted); }
   .major-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
@@ -482,7 +597,7 @@
     font-size: 11px; font-weight: 700; padding: 5px 2px; border-radius: 7px; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .step-tabs button.active { background: var(--gold); color: #111; }
+  .step-tabs button.active { background: var(--accent); color: #111; }
   .step-arrow {
     flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
@@ -499,6 +614,10 @@
     background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px;
   }
   .trio-box strong { color: var(--ally); }
+
+  /* 기어 각주 — 아주 작게, 플레이를 방해하지 않게 */
+  .gear-note { margin-top: 8px; font-size: 10.5px; line-height: 1.45; color: var(--muted); }
+  .gear-note b { color: var(--text); }
 
   .hint-bar { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
   .hint-bar b { color: var(--text); }
@@ -568,7 +687,7 @@
   .b-item.disabled { opacity: 0.35; pointer-events: none; }
   .b-item .b-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .b-item .b-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  .tier-s { color: var(--gold) !important; font-weight: 700; }
+  .tier-s { color: var(--accent) !important; font-weight: 700; }
 
   /* ── data-driven ─────────────────────────────────────────────────────── */
   .pt { border-radius: 8px; object-fit: contain; vertical-align: middle; flex: 0 0 auto;
@@ -594,7 +713,7 @@
     border-radius: 6px; font-size: 10px; font-weight: 700; line-height: 1;
     padding: 2px 6px; height: 20px; white-space: nowrap; cursor: pointer; flex: 0 0 auto;
   }
-  .fbtn.on { background: var(--gold); color: #111; border-color: var(--gold); }
+  .fbtn.on { background: var(--accent); color: #111; border-color: var(--accent); }
   .fbtn.grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pick-target { display: none; }
   .float-search { display: none; }
@@ -636,7 +755,7 @@
     display: block; position: fixed; left: 0; right: 0; z-index: 60;
     top: var(--vv-top); bottom: auto; max-height: var(--vvh);
     overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 8px;
-    border-radius: 0 0 14px 14px; border-color: var(--gold);
+    border-radius: 0 0 14px 14px; border-color: var(--accent);
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
   }
   /* 시트는 보이는 영역 위쪽부터 채운다(아래에서만 올리면 키보드에 가린다) */
@@ -668,8 +787,13 @@
 
   /* Step 1 — 맵 & 밴 */
   body.compact .map-card .sec-head { display: none; }
-  body.compact .mode-tabs { gap: 3px; margin-bottom: 2px; padding-bottom: 0; }
-  body.compact .mode-pill { padding: 1px 5px; font-size: 9.5px; border-radius: 5px; font-weight: 700; }
+  body.compact .mode-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-bottom: 2px; }
+  body.compact .mode-pill { padding: 2px 4px; font-size: 9.5px; border-radius: 5px; font-weight: 800; min-height: 0; }
+  body.compact .mode-pill .mp-rule { display: none; }
+  body.compact .mode-banner { padding: 2px 6px; margin-bottom: 2px; border-radius: 6px; gap: 4px; }
+  body.compact .mode-banner .mb-name { font-size: 10.5px; }
+  body.compact .mode-banner .mb-rule { font-size: 8.5px; }
+  body.compact .mode-banner .mb-switch { font-size: 8.5px; }
   body.compact .map-grid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px; overflow: visible; padding: 0;
@@ -677,13 +801,13 @@
   body.compact .map-btn { padding: 2px 5px; border-radius: 5px; min-width: 0; }
   body.compact .map-name { font-size: 10.5px; margin: 0; }
   body.compact .map-en { display: none; }
+  body.compact .map-terr { font-size: 8px; margin-top: 0; }
   body.compact .map-info-bar { margin-top: 2px; padding: 1px 4px; font-size: 9px; border-radius: 5px; gap: 0; }
-  body.compact .map-info-bar .mi-top,
-  body.compact .map-desc,
-  body.compact .mi-src,
-  body.compact .mi-sample,
-  body.compact .mi-why { display: none; }
-  body.compact .mi-terrain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.compact .mi-terrain { font-size: 9px; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.compact .mi-strategy { font-size: 8.5px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.compact .mi-meta,
+  body.compact .mi-why,
+  body.compact .ban-guide { display: none; }
 
   /* 밴·픽 슬롯: 초소형 초상화 1줄(이름·✕ 는 접는다 — 눈으로 구분된다) */
   body.compact .draft-label { font-size: 9.5px; margin-bottom: 1px; }
@@ -757,7 +881,7 @@
   /* 추천도(정렬 기준) 와 맵 실측 승률을 둘 다 작게 — 순서가 튀지 않게 */
   body.compact .rec-score {
     display: inline; font-family: "Barlow Condensed", sans-serif;
-    font-size: 12px; font-weight: 700; color: var(--gold); white-space: nowrap;
+    font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap;
   }
   body.compact .rec-score .rs-lbl {
     display: inline; font-family: Pretendard, sans-serif; font-size: 8px; font-weight: 700; color: var(--muted);
@@ -790,6 +914,7 @@
   body.compact .playstyle-box .ps-title { display: none; }
   body.compact .trio-box,
   body.compact .hint-bar { display: none; }
+  body.compact .gear-note { margin-top: 3px; font-size: 8px; line-height: 1.3; }
 
   /* 브롤러 선택 모달 — 역할 칩은 절대 잘리지 않게 줄바꿈, 정렬 세그 1줄 */
   body.compact .modal { max-height: calc(var(--vvh) - 6px); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
@@ -830,9 +955,9 @@
       <span class="data-version" id="dataVersion"></span>
     </div>
     <div class="head-actions">
-      <button type="button" class="btn-reset btn-install" id="btnInstall">설치</button>
-      <button type="button" class="btn-reset" id="btnCompact" title="260~380px 플로팅 창용 초컴팩트 레이아웃">플로팅</button>
-      <button type="button" class="btn-reset" id="btnReset">새 판</button>
+      <button type="button" class="ico-btn btn-install" id="btnInstall" title="앱으로 설치"><span class="ico">⤓</span><span class="ico-label">설치</span></button>
+      <button type="button" class="ico-btn" id="btnCompact" title="260~380px 플로팅 창용 초압축 레이아웃"><span class="ico">⛶</span><span class="ico-label">플로팅</span></button>
+      <button type="button" class="ico-btn" id="btnReset" title="이번 판 입력 지우기"><span class="ico">↺</span><span class="ico-label">새 판</span></button>
     </div>
   </header>
 
@@ -844,45 +969,69 @@
     <button class="fbtn" type="button" id="fExit" title="넓은 화면 보기로 돌아가기">일반뷰</button>
   </div>
 
-  <!-- 0. 내 풀: 태그로 11레벨 풀 받기 / 전체 만렙 -->
+  <!-- 0. 내 풀 — 처음 한 번은 크게(태그·QR), 설정 뒤에는 요약 바만 -->
   <section class="card pool-card">
-    <div class="pool-head">
-      <div class="sec-title">🎯 내 풀 <span class="pool-badge all" id="poolBadge">전체</span></div>
-      <div class="seg" id="poolSeg">
-        <button type="button" data-pool="all" class="active">전체 109종</button>
-        <button type="button" data-pool="mine">내 11렙만</button>
+    <!-- 설정 전: 대문짝만 하게. 태그칸·QR 이 여기 있다. -->
+    <div class="pool-hero" id="poolHero">
+      <div class="hero-eyebrow">🎯 내 11렙 풀</div>
+      <div class="hero-title">내가 실제로 쓸 수 있는 픽만 보여 드릴까요?</div>
+      <div class="hero-sub">태그나 QR 스샷 한 장이면 11레벨 풀을 자동으로 맞춥니다. 안 넣어도 전체 109종으로 그대로 동작합니다.</div>
+      <div class="hero-actions">
+        <label class="btn-primary qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">📷 QR 스샷 올리기
+          <input type="file" id="qrFile" accept="image/*" hidden>
+        </label>
+        <button class="btn-ghost" type="button" id="btnQrPaste">📋 클립보드</button>
+        <button class="btn-ghost" type="button" id="btnHeroLater">전체 109종으로 볼게요</button>
+      </div>
+      <div class="hero-tag">
+        <input type="text" id="tagInput" placeholder="플레이어 태그 (# 없이, 예: 2AB3CD4EF)" autocomplete="off" spellcheck="false" inputmode="latin">
+        <button class="btn-primary" type="button" id="btnLoadTag">불러오기</button>
+      </div>
+      <div class="pool-status" id="qrStatus"></div>
+      <div class="pool-status" id="poolStatus"></div>
+      <p class="qr-faq"><b>스샷 올리면 친구창 털리나요?</b> → 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
+        처리되고 <code>token</code>·스샷은 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐입니다.</p>
+    </div>
+
+    <!-- 설정 후: 바깥에는 요약과 🔄 새로고침만. 나머지는 ⚙ 안쪽으로. -->
+    <div class="pool-summary" id="poolSummary">
+      <div class="ps-main">
+        <div class="sec-title">🎯 내 풀 <span class="pool-badge all" id="poolBadge">전체</span></div>
+        <div class="pool-line" id="poolLine"></div>
+      </div>
+      <div class="ps-actions">
+        <button class="btn-primary" type="button" id="btnRefreshPool" title="태그를 다시 조회해 새로 산·올린 브롤러를 반영합니다">🔄 새로고침</button>
+        <button class="btn-ghost" type="button" id="btnPoolSettings" title="태그·QR·이달의 무료 만렙·수동 풀 편집">⚙ 설정</button>
+        <button class="btn-ghost pool-close" type="button" id="btnPoolClose">닫기</button>
       </div>
     </div>
-    <div class="pool-line" id="poolLine"></div>
-    <div class="pool-actions">
-      <button type="button" class="btn-reset" id="btnTagPanel">태그</button>
-      <button type="button" class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
-      <button type="button" class="btn-reset pool-close" id="btnPoolClose">닫기</button>
-    </div>
+
+    <!-- 설정 시트: 기본은 접힘(자동 펼침 금지) -->
     <div class="pool-panel" id="poolPanel" style="display:none;">
+      <div class="pool-head">
+        <div class="seg" id="poolSeg">
+          <button type="button" data-pool="all" class="active">전체 109종</button>
+          <button type="button" data-pool="mine">내 11렙만</button>
+        </div>
+        <button type="button" class="btn-reset" id="btnPoolEdit">풀 편집 (<span id="poolCount">0</span>)</button>
+      </div>
       <div class="panel-grid">
         <label class="field">플레이어 태그 (# 없이)
-          <input type="text" id="tagInput" placeholder="예: 2AB3CD4EF" autocomplete="off" spellcheck="false" inputmode="latin">
+          <input type="text" id="tagInput2" placeholder="예: 2AB3CD4EF" autocomplete="off" spellcheck="false" inputmode="latin">
         </label>
         <label class="field">API 주소 (비워 두면 기본값)
           <input type="text" id="apiBaseInput" placeholder="https://indev.asuscomm.com/bsro-api" autocomplete="off" spellcheck="false">
         </label>
       </div>
       <div class="qr-actions">
-        <label class="btn-reset qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">📷 QR 스샷 올리기
-          <input type="file" id="qrFile" accept="image/*" hidden>
+        <label class="btn-reset qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">📷 QR 스샷
+          <input type="file" id="qrFile2" accept="image/*" hidden>
         </label>
-        <button class="btn-reset" type="button" id="btnQrPaste">📋 클립보드 스샷 붙여넣기</button>
-      </div>
-      <div class="pool-status" id="qrStatus"></div>
-      <p class="qr-faq"><b>FAQ: 스샷 올리면 친구창 털리나요?</b> → 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
-        처리되고 <code>token</code>이나 스샷 이미지는 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐이에요.</p>
-      <div class="pool-actions" style="margin-top:8px;">
-        <button type="button" class="btn-reset" id="btnLoadTag">태그 불러오기</button>
+        <button class="btn-reset" type="button" id="btnQrPaste2">📋 붙여넣기</button>
         <button type="button" class="btn-reset" id="btnAll11">전부 11렙</button>
         <button type="button" class="btn-reset" id="btnNone11">전부 해제</button>
       </div>
-      <div class="pool-status" id="poolStatus"></div>
+      <div class="pool-status" id="poolStatus2"></div>
       <div class="pool-grid" id="poolGrid"></div>
       <div class="free-box">
         <div class="free-head">🎁 이달의 무료 만렙 <span id="freeCount">0/6</span>
@@ -906,12 +1055,20 @@
 
   <div class="layout">
     <div class="col col-left">
-      <!-- Step 1-a. 맵 -->
+      <!-- Step 1-a. 모드(큰 카드) → 맵(큰 카드) -->
       <section class="card map-card s1" data-step-panel="1">
         <div class="sec-head">
-          <div class="sec-title">🗺️ 맵</div>
+          <div class="sec-title">🗺️ 모드 · 맵</div>
           <div class="sec-sub">시즌 24개 공식 풀</div>
         </div>
+        <!-- 선택된 모드 배너: 한 번 고르면 6개 선택지는 이 줄로 줄어들고, 그 아래에 맵 4개가 크게 펼쳐진다. -->
+        <button type="button" class="mode-banner" id="modeBanner" hidden
+                title="누르면 모드 6개 선택 화면으로 돌아갑니다">
+          <span class="mb-dot"></span>
+          <span class="mb-name" id="modeBannerName"></span>
+          <span class="mb-rule" id="modeBannerRule"></span>
+          <span class="mb-switch">다른 모드? ▾</span>
+        </button>
         <div class="mode-tabs" id="modeTabs"></div>
         <div class="map-grid" id="mapGrid"></div>
         <div class="map-info-bar" id="mapInfoBar"></div>
@@ -924,6 +1081,10 @@
           <div class="sec-sub">초상화 원탭</div>
         </div>
         <div class="slots-row" id="banSlots"></div>
+        <div class="ban-guide" id="banGuide">
+          🚫 <b>밴할 건 TOP 3 중에서 고르세요.</b> 아래는 자주 밴되는 메타 <b>17종</b>이고,
+          비주류가 밴됐으면 나중에 추천에서 <b>🚫 밴됨</b> 을 누르면 바로 빠집니다.
+        </div>
         <div class="major-box" id="banMajor" data-major="ban"></div>
         <div class="ban-box" id="banBox"></div>
       </section>
@@ -987,6 +1148,8 @@
         <div class="fact-line" id="factLine"></div>
         <div class="rec-list" id="recList"></div>
         <div class="trio-box" id="trioBox"></div>
+        <!-- 기어 각주 — 스파·가젯과 달리 기어는 고를거리가 거의 없다 -->
+        <div class="gear-note" id="gearNote">기어는 높은 확률로 <b>피해 + 보호막</b> 고정이며, 다른 걸 주장하면 취향 차이라 알빠 아님. 애초에 기어까지 다 사놓을 사람은 없잖아요.</div>
       </section>
     </div><!-- /col-right -->
   </div>

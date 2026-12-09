@@ -131,7 +131,8 @@ ok(/id="banMajor"/.test(html) && /id="allyMajor"/.test(html) && /id="enemyMajor"
 ok(/body\.compact\[data-step="1"\] \.s1/.test(html), 'index.html 에 단계별 카드 표시 규칙 없음');
 ok(/function goStep/.test(app) && /majorMeta\(/.test(app), 'app.js 에 스텝/메이저 그리드 로직 없음');
 ok(/어거지 추천/.test(app) && /underdog/.test(app), 'app.js 에 어거지 추천 배지 없음');
-ok(/지형:/.test(app), 'app.js 에 맵 지형 이유 표시 없음');
+ok(/mi-terrain/.test(app) && /E\.terrainInfo\(/.test(app), 'app.js 에 맵 지형 표시 없음');
+ok(/mi-strategy/.test(app) && /mi-meta/.test(app), 'app.js 에 핵심 전략/부가 메타 분리 없음');
 // 추가 개편: 추천 카드 밴됨 버튼 · 스네이크 드래프트 · 한글 자모 검색
 ok(/data-rec-ban/.test(app) && /function banFromRec/.test(app), 'app.js 추천 카드에 밴됨 버튼/재계산 없음');
 ok(/id="slotSeg"/.test(html) && /function renderDraftSlot/.test(app) && /const DRAFT = \{/.test(app),
@@ -239,6 +240,37 @@ ok(/tipFor\(model, b, mapId, state\)/.test(engineSrc) && /tip:\s*tipFor\(/.test(
   'engine.js 가 추천 결과에 맵별 tip 을 넣지 않음');
 ok(/item\.tip \|\| item\.tactic/.test(app), 'app.js 가 화면에 맵별 tip 을 쓰지 않음');
 ok(/플레이스타일 제안 · \$\{esc\(cur\.ko\)\}/.test(app), '추천 카드 제목에 지금 맵 이름이 없음');
+
+// ── 2026-12-10 정보 구조 개편: 대문/요약 · 큰 모드→큰 맵 · 17+검색 · 자동 전환 ──
+// 상단 유틸은 아이콘 보조 바(본 작업에 시선이 먼저 가게)
+ok(/class="ico-btn/.test(html) && /\.ico-btn \{/.test(html), '상단 유틸이 아이콘 보조 바로 정리되지 않음');
+// 내 풀: 설정 전 대문 · 설정 뒤 요약(새로고침) · 설정은 접힘
+ok(/id="poolHero"/.test(html) && /id="poolSummary"/.test(html) && /id="btnRefreshPool"/.test(html),
+  '내 풀 대문/요약(새로고침) 구조 없음');
+ok(/class="pool-panel" id="poolPanel" style="display:none;"/.test(html),
+  '설정(풀 편집·무료 만렙)이 기본으로 펼쳐져 있음');
+ok(/function poolConfigured/.test(app) && /state\.heroDismissed/.test(app) && /LS\.hero/.test(app),
+  '대문을 처음 한 번만 보여 주는 로직 없음');
+ok(/function refreshPool/.test(app) && /btnRefreshPool/.test(app), '새로고침 동작 없음');
+// 큰 모드 → 큰 맵 + 모드별 프라이머리 컬러
+ok(/id="modeBanner"/.test(html) && /\.mode-banner \{/.test(html), '선택된 모드 배너 없음');
+ok(/state\.modePicker/.test(app) && /modePicker: !localStorage\.getItem\(LS\.map\)/.test(app),
+  '모드 선택기 ↔ 배너 전환 로직 없음');
+ok(/body\[data-mode="gem"\]\s*\{ --accent:/.test(html) && /document\.body\.dataset\.mode = state\.mode/.test(app),
+  '모드별 프라이머리 컬러(--accent) 연결 없음');
+ok(!/var\(--gold\)/.test(html), '강조색이 --accent 가 아니라 --gold 를 직접 씀');
+// 부가 메타 축소 + 핵심 전략 강조
+ok(/\.mi-terrain \{/.test(html) && /\.mi-strategy \{/.test(html) && /\.mi-meta \{/.test(html),
+  '맵 정보 계층(지형·전략 크게 / 메타 작게) 없음');
+// 밴 가이드 + 17+검색 그리드
+ok(/id="banGuide"/.test(html) && /TOP 3/.test(html) && /17종/.test(html), '밴 코너 가이드 문구 없음');
+ok(/majorMeta\(model, cur\.id, 17\)/.test(app) && /data-mj-search/.test(app) && /mj-search/.test(html),
+  '메이저 17종 + 17번째(18칸) 검색 타일 없음');
+// 기대 픽 수를 찾으면 자동으로 추천 화면
+ok(/function maybeAutoAdvance/.test(app) && /maybeAutoAdvance\(\)/.test(app), '자동 단계 전환 없음');
+// 기어 각주 — '기어 자유' 표기는 사라지고 맨 아래 작은 각주만
+ok(/id="gearNote"/.test(html) && /피해 \+ 보호막/.test(html) && /알빠 아님/.test(html), '기어 각주 없음');
+ok(!/기어 자유/.test(html + app + read('README.md')), "'기어 자유' 표기가 남아 있음");
 
 if (errs.length) {
   console.error('검증 실패', errs.length, '건');

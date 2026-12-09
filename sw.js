@@ -11,7 +11,7 @@
  * JS/CSS 를 cache-first 로 두면 sw.js 자체가 안 바뀌는 한 영원히 옛 파일이 나간다.
  * 작은 파일이라 network-first 로 두고, 끊겼을 때만 캐시로 떨어진다.
  */
-const VERSION = 'bsro-v6';
+const VERSION = 'bsro-v7';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 

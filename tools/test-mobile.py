@@ -282,6 +282,12 @@ def run_keyboard_sheet(browser, width, height, kb_height, tag):
     page.evaluate("document.querySelector('#fTag').click()")
     page.wait_for_timeout(250)
     check(f'{tag} 태그 시트 열림', page.evaluate("document.body.classList.contains('pool-sheet')"))
+    # 설정이 없으면 대문(히어로)이, 있으면 요약 바가 보인다.
+    check(f'{tag} 시트: 대문(태그·QR) 또는 요약 바가 보임', page.evaluate(
+        "!document.querySelector('#poolHero').classList.contains('hidden') || "
+        "!document.querySelector('#poolSummary').classList.contains('hidden')"))
+    check(f'{tag} 시트: 설정은 자동으로 펼치지 않음', page.evaluate(
+        "document.querySelector('#poolPanel').style.display === 'none'"))
     page.evaluate("document.querySelector('#tagInput').focus()")
     page.wait_for_timeout(120)
     page.set_viewport_size({'width': width, 'height': kb_height})
@@ -295,15 +301,19 @@ def run_keyboard_sheet(browser, width, height, kb_height, tag):
     print(f'  · {tag} 태그시트 {width}x{kb_height}: vv={boxes["vvh"]} input={boxes["input"]} grid={boxes["grid"]} sheet={boxes["sheet"]}')
     check(f'{tag} 시트: 태그 입력칸이 보이는 영역 안', boxes['input'] and boxes['input'][0] >= -1
           and boxes['input'][1] <= boxes['vvh'] + 1, boxes['input'])
-    check(f'{tag} 시트: 시트가 키보드 위로 넘치지 않고 내부 스크롤', boxes['sheet'] and boxes['sheet'][1] <= boxes['vvh'] + 1
-          and page.evaluate("const c=document.querySelector('.pool-card'); c.scrollHeight > c.clientHeight"),
+    check(f'{tag} 시트: 시트가 키보드 위로 넘치지 않음', boxes['sheet'] and boxes['sheet'][1] <= boxes['vvh'] + 1
+          and page.evaluate("const c=document.querySelector('.pool-card'); c.scrollHeight >= c.clientHeight"),
           boxes['sheet'])
-    # 시트를 끝까지 굴리면 11렙 목록이 보인다
+    check(f'{tag} 시트: 입력 포커스 유지', page.evaluate("(document.activeElement||{}).id") == 'tagInput')
+    # ⚙ 설정을 누르면 그때 풀 편집(109종)·무료 만렙이 열린다.
+    page.evaluate("document.querySelector('#btnPoolSettings').click()")
+    page.wait_for_timeout(250)
+    check(f'{tag} 시트: ⚙ 눌러야 설정이 열림', page.evaluate(
+        "document.querySelector('#poolPanel').style.display === 'block'"))
     page.evaluate("const c=document.querySelector('.pool-card'); c.scrollTop = c.scrollHeight")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(220)
     g = page.evaluate("(()=>{const b=document.querySelector('#poolGrid').getBoundingClientRect();return [Math.round(b.top),Math.round(b.bottom)];})()")
     check(f'{tag} 시트: 스크롤하면 11렙 목록이 보임', g[1] <= boxes['vvh'] + 1 and g[0] >= 0, g)
-    check(f'{tag} 시트: 입력 포커스 유지', page.evaluate("(document.activeElement||{}).id") == 'tagInput')
     ctx.close()
 
 

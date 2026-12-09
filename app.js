@@ -48,6 +48,13 @@
     compact: localStorage.getItem(LS.compact) === '1'
   };
 
+  // ?compact=1 — 플로팅(초컴팩트) 레이아웃을 강제로 켠다. dev/float-preview.html 이 크기별로 보여 줄 때 쓴다.
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('compact') === '1') state.compact = true;
+    if (q.get('compact') === '0') state.compact = false;
+  } catch (e) {}
+
   function loadPool() {
     try {
       const raw = JSON.parse(localStorage.getItem(LS.pool) || '[]');

@@ -529,7 +529,7 @@
      안드로이드 '팝업 화면'은 260~380px 폭이라 데스크톱 여백을 그대로 쓰면 스크롤만 남는다.
      수동 토글(body.compact)과 자동(@media 아래 동일 규칙) 두 경로를 둔다. */
   /* 플로팅 모드를 데스크톱에서 켜도 전화 폭으로 보이게 (팝업 창에서는 어차피 이보다 좁다) */
-  body.compact .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 480px; }
+  body.compact .wrap { padding: 6px 8px calc(12px + env(safe-area-inset-bottom)); max-width: 480px; }
   body.compact header { gap: 4px; margin-bottom: 6px; }
   body.compact h1 { font-size: 12.5px; }
   body.compact .badge-season { display: none; }
@@ -564,7 +564,7 @@
   body.compact .controls-row .seg button { flex: 1 1 0; }
   body.compact .draft-group { margin-bottom: 8px; }
   body.compact .draft-label { font-size: 11px; margin-bottom: 4px; }
-  body.compact .slot-chip { padding: 3px 7px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
+  body.compact .slot-chip { padding: 2px 7px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
   body.compact .slot-chip .pt { width: 18px !important; height: 18px !important; border-radius: 5px; }
   body.compact .ban-box { gap: 4px; margin-top: 6px; }
   body.compact .ban-row { padding: 3px 5px; font-size: 11px; gap: 4px; }
@@ -591,8 +591,8 @@
   body.compact .hint-bar { font-size: 10.5px; margin-top: 8px; }
   body.compact .major-box { margin-top: 5px; }
   body.compact .major-head { font-size: 10px; margin-bottom: 3px; }
-  body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
-  body.compact .mj { padding: 3px 1px; border-radius: 7px; }
+  body.compact .major-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  body.compact .mj { padding: 2px 1px; border-radius: 7px; }
   body.compact .mj .pt { width: 24px !important; height: 24px !important; }
   body.compact .mj .mj-n { font-size: 9px; }
   body.compact .mj .mj-w { font-size: 8px; }
@@ -628,6 +628,11 @@
   body.compact .rec-card:not(.top1) .build-row,
   body.compact .rec-card:not(.top1) .playstyle-box { display: none; }
   body.compact .trio-box { display: none; }
+
+  /* 아주 좁은 창(260px 급)에서만: 밴 머리말·상위 4픽 줄을 접어 카드를 화면 높이에 맞춘다 */
+  @media (max-width: 360px) {
+    body.compact .mi-top, body.compact .ban-head { display: none; }
+  }
 
   @media (max-width: 420px) {
     .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }

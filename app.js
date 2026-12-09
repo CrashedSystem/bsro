@@ -254,7 +254,7 @@
     const terr = E.terrainInfo(model, cur.id);
     const src = mm.src === 'draftlookout' ? 'Draft Lookout 랭크전' : '랭크전';
     $('mapInfoBar').innerHTML = `
-      <div><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
+      <div class="mi-top"><strong>실측 상위 4픽:</strong> ${esc(topKo)}</div>
       ${terr.tags.length ? `<div class="mi-terrain"><strong>지형:</strong> ${esc(terr.text)} <span class="mi-why">— ${esc(terr.why)}</span></div>` : ''}
       <div class="map-desc" style="color:var(--muted)">${esc(cur.desc)}</div>
       <div class="mi-src" style="color:var(--muted)">${esc(src)} ${esc(mm.winRange || '')}</div>

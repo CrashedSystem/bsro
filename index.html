@@ -471,7 +471,8 @@
   /* ── 플로팅 창(초컴팩트) ──────────────────────────────────────────────────
      안드로이드 '팝업 화면'은 260~380px 폭이라 데스크톱 여백을 그대로 쓰면 스크롤만 남는다.
      수동 토글(body.compact)과 자동(@media 아래 동일 규칙) 두 경로를 둔다. */
-  body.compact .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 100%; }
+  /* 플로팅 모드를 데스크톱에서 켜도 전화 폭으로 보이게 (팝업 창에서는 어차피 이보다 좁다) */
+  body.compact .wrap { padding: 6px 8px calc(20px + env(safe-area-inset-bottom)); max-width: 480px; }
   body.compact header { gap: 4px; margin-bottom: 6px; }
   body.compact h1 { font-size: 12.5px; }
   body.compact .badge-season { display: none; }

@@ -203,9 +203,24 @@ ok(/function monthKey/.test(app) && /function myPoolIds/.test(app) && /function 
   '무료 만렙(월별 6종) 로직 없음');
 ok(/class="lv free/.test(app) && /\.lv\.free \{/.test(html), '무료 만렙 배지 없음');
 ok(/state\.free\.length >= 6/.test(app), '무료 만렙 6종 상한 없음');
-// 스파/가젯 세팅을 1·2번 자리로 표기(플로팅 1·2·3순위 전부)
-ok(/function buildSlots/.test(app) && /\$\{slots\.star\}스파/.test(app) && /\$\{slots\.gadget\}가젯/.test(app),
-  '스파/가젯 1·2번 자리 표기 없음');
+// 스파/가젯 세팅을 1·2번 자리 + 실제 아이콘으로 표기(플로팅 1·2·3순위 전부)
+ok(/function buildSlots/.test(app) && /\$\{slot\}\$\{word\}/.test(app) &&
+  /function buildCell/.test(app) && /function buildRow/.test(app) && /class="rec-builds"/.test(app),
+  '스파/가젯 1·2번 자리(빌드 줄) 표기 없음');
+ok(/assets\/builds\/\$\{folder\}\/\$\{id\}\.png/.test(app) && /cdn\.brawlify\.com\/\$\{dir\}\/regular/.test(app),
+  '스파/가젯 아이콘(로컬 + CDN 폴백) 경로 없음');
+for (const b of meta.brawlers) {
+  if (!Array.isArray(b.sp) || !b.sp.length) continue;
+  for (const id of b.sp) ok(fs.existsSync(path.join(ROOT, 'assets', 'builds', 'star', `${id}.png`)), `스파 아이콘 없음: ${b.ko} ${id}`);
+  for (const id of b.gd || []) ok(fs.existsSync(path.join(ROOT, 'assets', 'builds', 'gadget', `${id}.png`)), `가젯 아이콘 없음: ${b.ko} ${id}`);
+}
+ok(meta.counts.withBuilds >= 108, `스파/가젯 매핑 ${meta.counts.withBuilds}종 (108 이상 기대)`);
+// 플레이스타일 설명은 기본 접힘 · 버튼/카드 탭으로 펼침(2026-12-10)
+ok(/class="rec-tip-btn/.test(app) && /class="rec-tip"/.test(app) && /function toggleRecCard/.test(app),
+  '접이식 운영법(버튼 + 접힘 영역) 없음');
+ok(/\.rec-tip \{[^}]*grid-template-rows: 0fr/.test(html) && /\.rec-card\.open \.rec-tip \{ grid-template-rows: 1fr/.test(html),
+  '운영법 기본 접힘/펼침 CSS 없음');
+ok(/data-rec-more/.test(app) && /aria-expanded/.test(app), '운영법 버튼 접근성(aria-expanded) 없음');
 ok(/data\/curated-ko\.json/.test(app), '스파/가젯 순서 공식 명칭 목록을 읽지 않음');
 ok(!/\.build-row,|#recList[^{}]*\.build-row[^{}]*\{[^}]*display:\s*none/.test(html),
   '플로팅 2·3순위에서 스파/가젯 줄을 숨기고 있음');

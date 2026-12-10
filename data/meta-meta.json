@@ -1,22 +1,21 @@
 {
-  "version": "2026-12-10+571e55898b4e",
-  "hash": "571e55898b4e3fdee0ed96114cc87aa82fb65710c6b7188b1a455093e3ea13d2",
+  "version": "2026-12-10+2a1b01143747",
+  "hash": "2a1b011437474accac6c09e8764a456ead5cfecaebeeb7b1067c120feda27452",
   "generatedAt": "2026-12-10T03:15:20.022Z",
   "counts": {
     "brawlers": 109,
     "maps": 24,
-    "withOfficialId": 109
+    "withOfficialId": 109,
+    "withBuilds": 108
   },
-  "sources": {
-    "roster": "draftlookout.com/brawlers",
-    "mapWr": "draftlookout.com/maps (24 maps)",
-    "legacy": "Extracted from CrashedSystem/bsro index.html (commit 8bdc39d8). Values unchanged. 역할군 표기만 2026-12-10 에 브롤스타즈 한국어 공식 표기(탱커·저격수·투척수)로 교체."
-  },
-  "mapsFetched": 24,
-  "portraits": {
-    "downloaded": 0,
-    "cached": 109,
-    "failed": 0
-  },
-  "extras": []
+  "builds": {
+    "mapped": 108,
+    "kept": 0,
+    "none": 1,
+    "icons": {
+      "downloaded": 0,
+      "cached": 432,
+      "failed": 0
+    }
+  }
 }

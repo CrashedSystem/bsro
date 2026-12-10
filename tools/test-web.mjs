@@ -661,9 +661,24 @@ check('tagFromText: QR 이 아닌 문자열은 버림', D.tagFromText('그냥 �
 // ── 스파/가젯 세팅에 1·2번 자리 표기 ────────────────────────────────
 // 빌드는 원진님이 고른 스파 하나·가젯 하나다. 게임 안에서는 두 개씩 보여 주므로
 // 어느 것이 '1스파 / 1가젯'인지 번호를 붙여 한눈에 세팅하게 한다.
-const pills = $$('#recList .rec-card').map(c => [...c.querySelectorAll('.build-pill')].map(p => p.textContent.trim()));
-check('추천 카드마다 스파/가젯 두 칸', pills.length === 3 && pills.every(p => p.length >= 2), JSON.stringify(pills));
-check('스파/가젯에 1·2번 자리 표기', pills.every(p => /^[12]스파 /.test(p[0]) && /^[12]가젯 /.test(p[1])), JSON.stringify(pills[0]));
+const builds = $$('#recList .rec-card').map(c => [...c.querySelectorAll('.rec-build')].map(p => ({
+  slot: p.querySelector('.rb-slot').textContent.trim(),
+  name: p.querySelector('.rb-name').textContent.trim(),
+  img: p.querySelector('.rb-img') && p.querySelector('.rb-img').getAttribute('src'),
+})));
+check('추천 카드마다 스파/가젯 두 칸', builds.length === 3 && builds.every(p => p.length === 2), JSON.stringify(builds.map(b => b.length)));
+check('스파/가젯에 1·2번 자리 표기', builds.every(p => /^[12]스파$/.test(p[0].slot) && /^[12]가젯$/.test(p[1].slot)),
+  JSON.stringify(builds[0].map(b => b.slot)));
+check('스파/가젯 아이콘을 로컬 assets/builds 에서 읽음',
+  builds.every(p => p[0].img && p[1].img && /^assets\/builds\/star\/\d+\.png$/.test(p[0].img) &&
+    /^assets\/builds\/gadget\/\d+\.png$/.test(p[1].img)),
+  JSON.stringify(builds[0].map(b => b.img)));
+check('아이콘 ID가 meta.json 의 sp/gd 와 일치',
+  builds.every((p, i) => {
+    const card = $$('#recList .rec-card')[i];
+    const b = meta.brawlers.find(x => x.id === card.dataset.recId);
+    return b && b.sp && p[0].img === `assets/builds/star/${b.sp[0]}.png` && p[1].img === `assets/builds/gadget/${b.gd[0]}.png`;
+  }), JSON.stringify(builds[0].map(b => b.img)));
 check('빌드 이름과 번호가 맞물림(척 1스파 정차·1가젯 경로 변경)',
   D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] }).star === 1 &&
   D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] }).gadget === 1, JSON.stringify(D.buildSlots({ ko: '척', build: ['정차', '경로 변경'] })));
@@ -782,20 +797,23 @@ $$('#stepTabs button')[2].onclick();
 await tick();
 const ariaOf = (card) => card.querySelector('[data-rec-more]').getAttribute('aria-expanded');
 const card1 = $('#recList .rec-card.top1');
-check('1순위 팁에 펼침 버튼(접힘 상태)', !!card1.querySelector('.playstyle-box [data-rec-more]') &&
-  ariaOf(card1) === 'false', ariaOf(card1));
+check('1순위 운영법 버튼(접힘 상태)', !!card1.querySelector('[data-rec-more]') && ariaOf(card1) === 'false',
+  ariaOf(card1));
+check('접힌 설명은 aria-hidden', card1.querySelector('.rec-tip').getAttribute('aria-hidden') === 'true');
 check('1순위 팁 전체 문장이 DOM 에 있음', card1.querySelector('.ps-text').textContent.length > 60,
   String(card1.querySelector('.ps-text').textContent.length));
-card1.querySelector('.playstyle-box').click();
+card1.querySelector('[data-rec-more]').onclick();
 await tick();
-check('1순위 팁 탭 → 펼침', card1.classList.contains('open') && ariaOf(card1) === 'true',
+check('1순위 운영법 보기 → 펼침', card1.classList.contains('open') && ariaOf(card1) === 'true' &&
+  card1.querySelector('.rec-tip').getAttribute('aria-hidden') === 'false',
   `${card1.classList.contains('open')} ${ariaOf(card1)}`);
-card1.querySelector('.playstyle-box').click();
+check('펼치면 버튼 글자가 접기', card1.querySelector('.rtb-label').textContent === '접기');
+card1.querySelector('[data-rec-more]').onclick();
 await tick();
-check('1순위 팁 다시 탭 → 접힘', !card1.classList.contains('open') && ariaOf(card1) === 'false',
+check('1순위 운영법 다시 눌러 접힘', !card1.classList.contains('open') && ariaOf(card1) === 'false',
   `${card1.classList.contains('open')} ${ariaOf(card1)}`);
 const card2 = $$('#recList .rec-card')[1];
-check('2순위 카드도 펼침 버튼 + 기본은 접힘', !!card2.querySelector('[data-rec-more]') &&
+check('2순위 카드도 운영법 버튼 + 기본은 접힘', !!card2.querySelector('[data-rec-more]') &&
   !card2.classList.contains('open'));
 card2.click();
 await tick();

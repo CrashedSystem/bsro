@@ -780,6 +780,10 @@
       bans: state.bans, allies: state.allies, enemies: state.enemies
     }, 3, { phase: state.phase, poolIds });
 
+    // 플로팅(280px)에서는 팩트 한 줄을 접는다 — 바로 아래 1순위 카드가 같은 이름을 보여 주고,
+    // 그 22px 를 운영법 버튼(높이 여유)에 준다. 추천이 없을 때(빈 풀 안내)는 그대로 보인다.
+    document.body.classList.toggle('has-rec', candidates.length > 0);
+
     const ctx = [cur.ko];
     if (state.enemies.length) ctx.push(`상대 ${state.enemies.length}명 반영`);
     if (state.allies.length) ctx.push(`아군 ${state.allies.length}명 시너지`);
@@ -833,15 +837,17 @@
         ? `<div class="underdog">어거지 추천 (맵 승률 ${effWr.toFixed(1)}%)` +
           `<span class="underdog-sub">${mine ? '내 11렙 풀 안에서 어쩔 수 없이 고른 차선책' : '이 맵 실측 50% 미만 — 데이터가 밀지 않는다'}</span></div>`
         : '';
-      // 플레이스타일 팁은 모바일·플로팅에서 2~3줄로 잘린다 — 박스를 탭하면 전체 설명,
-      // 다시 탭하면 접힌다. 2·3순위는 기본이 한 줄(근거·팁 접힘)이고 카드를 탭하면
-      // 1순위처럼 근거와 플레이스타일이 열린다(한 화면 0스크롤은 접힌 상태 그대로).
+      // 플레이스타일 설명은 모든 순위에서 **기본 접힘**이다(2026-12-10 개편).
+      // 접힌 만큼의 자리를 스파/가젯 아이콘·큰 글자(.rec-builds)에 준다.
+      // 버튼(운영법 보기)이나 카드 탭으로 펼치고, 다시 누르면 접힌다.
       const open = !!state.recOpen[item.id];
-      const psId = `ps-${idx}`;
-      const moreLabel = open ? '접기' : (idx === 0 ? '플레이스타일 전체 보기' : '근거·플레이스타일 펼치기');
-      const moreBtn = `<button type="button" class="rec-more${open ? ' up' : ''}" data-rec-more="${esc(item.id)}"` +
-        ` aria-expanded="${open ? 'true' : 'false'}" aria-controls="${psId}" aria-label="${moreLabel}" title="${moreLabel}">` +
-        `${icon('chevron', 15)}</button>`;
+      const tipId = `ps-${idx}`;
+      // 1순위는 '운영법 보기', 2·3순위는 빌드 줄 끝의 좁은 자리라 '운영법'. (플로팅은 화살표만)
+      const tipClosed = idx === 0 ? '운영법 보기' : '운영법';
+      const tipLabel = open ? '접기' : tipClosed;
+      const tipBtn = `<button type="button" class="rec-tip-btn${open ? ' open' : ''}" data-rec-more="${esc(item.id)}"` +
+        ` aria-expanded="${open ? 'true' : 'false'}" aria-controls="${tipId}" aria-label="${tipLabel}" title="${tipLabel}">` +
+        `<span class="rtb-label" data-closed="${tipClosed}">${tipLabel}</span>${icon('chevron', 14)}</button>`;
       return `
         <article class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}${open ? ' open' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
           <div class="rec-top">
@@ -857,20 +863,21 @@
               <button type="button" class="rec-ban" data-rec-ban="${esc(item.id)}" title="실제로 밴된 브롤러라면 눌러서 밴에 넣고 바로 재계산">밴됨</button>
             </div>
           </div>
+          ${buildRow(b, slots, build, tipBtn)}
           <div class="rec-meta">
             ${reasonTags || `<span class="reason-pill">전역 승률 ${b.wr}%</span>`}
             ${warnTags}
-            <span class="build-pill"><b>${slots.star}스파</b> ${esc(build[0])}</span>
-            <span class="build-pill"><b>${slots.gadget}가젯</b> ${esc(build[1])}</span>
             ${ownPill}
           </div>
           ${underdog}
-          <div class="playstyle-box">
-            <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준)</div>
-            <div class="ps-text" id="${psId}">${esc(item.tip || item.tactic || b.style || '')}</div>
-            ${idx === 0 ? moreBtn : ''}
+          <div class="rec-tip" id="${tipId}" aria-hidden="${open ? 'false' : 'true'}">
+            <div class="rec-tip-clip">
+              <div class="playstyle-box">
+                <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준)</div>
+                <div class="ps-text">${esc(item.tip || item.tactic || b.style || '')}</div>
+              </div>
+            </div>
           </div>
-          ${idx === 0 ? '' : moreBtn}
         </article>`;
     }).join('');
 
@@ -883,7 +890,8 @@
       };
     });
 
-    // 펼침 — 1순위는 잘린 팁 박스, 2·3순위는 카드 자체를 탭하면 근거+플레이스타일이 열린다.
+    // 펼침 — 카드의 '운영법 보기' 버튼이 열고 닫는다. 모바일·플로팅에서는 카드 자체를
+    // 탭해도 같은 일이 일어난다(버튼이 작은 화면에서 작아 보이는 것을 보완).
     $('recList').querySelectorAll('.rec-card').forEach(card => {
       const more = card.querySelector('[data-rec-more]');
       if (more) {
@@ -893,17 +901,12 @@
         };
       }
       card.addEventListener('click', (e) => {
-        if (!isStepwise()) return;                 // 넓은 화면은 팁이 전부 보인다
+        if (!isStepwise()) return;                 // 넓은 화면은 버튼으로만 (카드 오탭 방지)
         const t = e.target;
         if (t && t.closest && t.closest('[data-rec-ban], [data-rec-more]')) return;   // 각자 뜻이 있다
-        if (card.classList.contains('top1')) {
-          if (t && t.closest && t.closest('.playstyle-box')) toggleRecCard(card);   // 1순위는 팁 박스만
-          return;
-        }
         toggleRecCard(card);
       });
     });
-    syncTipClips();
 
     const trioNames = cur.trio.map(id => ko(id)).join(' · ');
     $('trioBox').innerHTML = `
@@ -931,8 +934,9 @@
   // ── 추천 카드 펼치기 / 접기 ───────────────────────────────────────────────
   // 카드를 다시 그리지 않고 클래스만 바꾼다 — 다시 그리면 스크롤이 튀고 애니메이션도 끊긴다.
   // 상태는 state.recOpen[브롤러ID] 에 남겨 밴·픽 변경으로 재렌더돼도 펼친 카드는 유지된다.
+  // 펼침은 CSS grid-template-rows 0fr↔1fr 로 부드럽게 — 접힌 상태의 높이는 0이다.
   function toggleRecCard(card) {
-    if (!card || !isStepwise()) return;
+    if (!card) return;
     const id = card.dataset.recId;
     if (!id) return;
     const on = !state.recOpen[id];
@@ -940,34 +944,16 @@
     card.classList.toggle('open', on);
     const more = card.querySelector('[data-rec-more]');
     if (more) {
-      const top1 = card.classList.contains('top1');
-      const label = on ? '접기' : (top1 ? '플레이스타일 전체 보기' : '근거·플레이스타일 펼치기');
+      const lab = more.querySelector('.rtb-label');
+      const label = on ? '접기' : ((lab && lab.dataset.closed) || '운영법 보기');
       more.setAttribute('aria-expanded', on ? 'true' : 'false');
       more.setAttribute('aria-label', label);
       more.setAttribute('title', label);
       more.classList.toggle('up', on);
+      if (lab) lab.textContent = label;
     }
-    syncTipClips();
-  }
-
-  // 잘린 팁에만 화살표를 붙인다 — 짧아서 다 보이는 팁에는 표시도 탭할 것도 없다.
-  // (접힌 2·3순위 카드는 팁 박스가 숨어 있어 잴 수 없으니 카드 화살표를 늘 보여 준다.)
-  function syncTipClips() {
-    const list = $('recList');
-    if (!list) return;
-    const stepwise = isStepwise();
-    list.querySelectorAll('.rec-card').forEach(card => {
-      const box = card.querySelector('.playstyle-box');
-      const more = card.querySelector('[data-rec-more]');
-      if (!box || !more) return;
-      const open = card.classList.contains('open');
-      const top1 = card.classList.contains('top1');
-      if (!stepwise || !top1) { box.classList.remove('clipped'); more.classList.remove('hide'); return; }
-      const txt = box.querySelector('.ps-text');
-      const clipped = !!txt && (txt.scrollHeight - txt.clientHeight) > 1;
-      box.classList.toggle('clipped', clipped && !open);
-      more.classList.toggle('hide', !clipped && !open);
-    });
+    const tip = card.querySelector('.rec-tip');
+    if (tip) tip.setAttribute('aria-hidden', on ? 'false' : 'true');
   }
 
   // ── 모달 ────────────────────────────────────────────────────────────────
@@ -1500,6 +1486,8 @@
   const ICON = {
     search: '<circle cx="11" cy="11" r="7"/><path d="M16.3 16.3 21 21"/>',
     ban: '<circle cx="12" cy="12" r="8.5"/><path d="M5.4 5.4 18.6 18.6"/>',
+    star: '<path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1l-5.4 2.9 1-6.1L3.2 9.6l6.1-.9Z"/>',
+    bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
     // 카드 펼침 화살표 — 펼치면 CSS 가 180° 돌린다
     chevron: '<path d="m6 9.5 6 6 6-6"/>'
   };
@@ -1522,6 +1510,43 @@
     const b = model.byId[id];
     return b ? `${portrait(b, 22)}<span class="slot-nm">${esc(b.ko)}</span>`
       : `<span class="slot-nm">${esc(id)}</span>`;
+  }
+
+  // 스파/가젯 전용 줄 — 아이콘 + 자리 배지(1스파/2가젯) + 이름.
+  // b.sp / b.gd 는 meta.json 의 아이콘 ID 배열이고, 게임 안 1·2번 자리 순서다
+  // (tools/build-meta.mjs 가 brawlapi 의 starPowers/gadgets 배열과 대조해 채운다).
+  // 아이콘은 assets/builds/{star|gadget}/{id}.png 로컬 우선, 실패하면 brawlify regular CDN.
+  function buildCell(kind, slot, name, ids) {
+    const word = kind === 'star' ? '스파' : '가젯';
+    const list = Array.isArray(ids) ? ids : [];
+    // 자리 번호 그대로 찾는다 — 배열에 그 자리가 없으면(신규·미공개) 글리프로 둔다.
+    // (엉뚱한 자리 아이콘을 붙이느니 아이콘을 비우는 편이 낫다)
+    const id = list[(slot || 1) - 1];
+    const folder = kind === 'star' ? 'star' : 'gadget';
+    const dir = kind === 'star' ? 'star-powers' : 'gadgets';
+    // 아이콘이 없거나(신규 브롤러) 로컬·CDN 둘 다 실패하면 글리프가 남는다 — 깨진 이미지 없음.
+    // 글리프를 먼저 깔고 이미지가 로드되면 숨긴다(onload). 실패하면 이미지만 빠진다.
+    const glyph = icon(kind === 'star' ? 'star' : 'bolt', 18);
+    const img = id
+      ? `<img class="rb-img" src="assets/builds/${folder}/${id}.png" alt="" width="26" height="26"` +
+        ` loading="lazy" decoding="async" data-cdn="https://cdn.brawlify.com/${dir}/regular/${id}.png"` +
+        ` onload="var g=this.previousElementSibling;if(g)g.style.display='none'"` +
+        ` onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.cdn}else{this.remove()}">`
+      : '';
+    return `<div class="rec-build" data-kind="${kind}">` +
+      `<span class="rb-ico">${glyph}${img}</span>` +
+      `<span class="rb-txt"><span class="rb-slot">${slot}${word}</span>` +
+      `<span class="rb-name" title="${esc(name)}">${esc(name)}</span></span>` +
+      `</div>`;
+  }
+  // 운영법 버튼은 빌드 줄 안에 둔다 — 모바일·플로팅 2·3순위에서는 같은 줄 끝의 작은 칩,
+  // 1순위·데스크톱에서는 빌드 줄 아래 한 줄을 차지한다(높이 여유가 있는 곳).
+  function buildRow(b, slots, build, tipBtn) {
+    return `<div class="rec-builds">` +
+      buildCell('star', slots.star, build[0], b.sp) +
+      buildCell('gadget', slots.gadget, build[1], b.gd) +
+      tipBtn +
+      `</div>`;
   }
 
   // ── 화면 세 단(플로팅 · 모바일 · 데스크톱) ────────────────────────────────
@@ -1605,7 +1630,6 @@
     const poolBtn = $('btnPool');
     if (poolBtn) poolBtn.classList.toggle('on', document.body.classList.contains('pool-sheet'));
     renderSteps();
-    syncTipClips();          // 단이 바뀌면 팁이 잘리는 줄 수가 달라진다 — 화살표를 다시 잰다
   }
 
   // ── 카드 스텝(◀ / ▶ · 스텝 탭) ────────────────────────────────────────────
@@ -1634,7 +1658,6 @@
     state.step = s;
     closeHelp();
     renderSteps();
-    syncTipClips();          // 3단계가 화면에 올라온 뒤에야 잘린 줄 수를 잴 수 있다
     // 단계 카드는 한 장만 보이므로 바뀌면 맨 위부터 읽는 게 맞다. 문서가 짧아졌을 때
     // scrollIntoView 가 엉뚱한 곳까지 굴리지 않도록 직접 0 으로 올린다.
     scrollToken++;

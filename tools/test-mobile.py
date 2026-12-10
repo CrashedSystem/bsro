@@ -144,60 +144,60 @@ def run_tips(browser, tag, width, height):
 
     TOP1 = """() => {
         const card = document.querySelector('#recList .rec-card.top1');
-        const box = card.querySelector('.playstyle-box');
-        const txt = card.querySelector('.ps-text');
-        const more = card.querySelector('[data-rec-more]');
-        const cs = getComputedStyle(txt);
-        return { open: card.classList.contains('open'), clipped: box.classList.contains('clipped'),
-                 clamp: cs.webkitLineClamp || 'none', sh: txt.scrollHeight, ch: txt.clientHeight,
-                 aria: more.getAttribute('aria-expanded'),
-                 moreShown: getComputedStyle(more).display !== 'none',
+        const tip = card.querySelector('.rec-tip');
+        const btn = card.querySelector('[data-rec-more]');
+        const cs = getComputedStyle(tip);
+        return { open: card.classList.contains('open'),
+                 tipH: Math.round(tip.getBoundingClientRect().height),
+                 rows: cs.gridTemplateRows,
+                 aria: btn.getAttribute('aria-expanded'),
+                 label: btn.querySelector('.rtb-label').textContent.trim(),
+                 hidden: tip.getAttribute('aria-hidden'),
+                 builds: card.querySelectorAll('.rec-build').length,
+                 icons: [...card.querySelectorAll('.rb-img')].map(i => ({src: i.getAttribute('src'),
+                        w: i.naturalWidth, shown: i.getBoundingClientRect().width})),
                  docH: document.documentElement.scrollHeight, vh: innerHeight };
     }"""
     a = page.evaluate(TOP1)
-    check(f'{tag} 1순위 팁은 기본이 잘린 상태 + 펼침 화살표',
-          a['clipped'] and a['clamp'] not in ('none', '') and a['sh'] > a['ch'] + 1
-          and a['moreShown'] and a['aria'] == 'false', a)
+    check(f'{tag} 1순위 운영법은 기본 접힘(높이 0) + 버튼', a['tipH'] == 0 and a['aria'] == 'false' and a['hidden'] == 'true', a)
+    check(f'{tag} 스파/가젯 아이콘 두 장이 실제로 로드됨',
+          a['builds'] == 2 and len(a['icons']) == 2 and all(i['w'] > 0 and i['shown'] > 10 for i in a['icons']), a['icons'])
     check(f'{tag} 접힌 기본 화면은 여전히 한 화면', a['docH'] <= a['vh'] + 1, f'docH {a["docH"]} / vh {a["vh"]}')
-    tap_at(page, '#recList .rec-card.top1 .playstyle-box', True)
-    page.wait_for_timeout(300)
+    tap_at(page, '#recList .rec-card.top1 [data-rec-more]', True)
+    page.wait_for_timeout(380)
     b = page.evaluate(TOP1)
-    check(f'{tag} 1순위 팁 탭 → 펼침(전체 문장)',
-          b['open'] and b['clamp'] in ('none', '') and b['sh'] <= b['ch'] + 1 and b['aria'] == 'true', b)
+    check(f'{tag} 1순위 운영법 보기 → 펼침',
+          b['open'] and b['tipH'] > 40 and b['aria'] == 'true' and b['hidden'] == 'false' and b['label'] == '접기', b)
     check(f'{tag} 펼치면 설명만큼 길어진다', b['docH'] > a['docH'], f'{a["docH"]} → {b["docH"]}')
-    tap_at(page, '#recList .rec-card.top1 .playstyle-box', True)
-    page.wait_for_timeout(300)
+    tap_at(page, '#recList .rec-card.top1 [data-rec-more]', True)
+    page.wait_for_timeout(380)
     c = page.evaluate(TOP1)
-    check(f'{tag} 1순위 팁 다시 탭 → 접힘',
-          not c['open'] and c['clamp'] not in ('none', '') and c['aria'] == 'false' and c['docH'] <= a['docH'] + 1, c)
+    check(f'{tag} 1순위 운영법 다시 눌러 접힘',
+          not c['open'] and c['tipH'] == 0 and c['aria'] == 'false' and c['docH'] <= a['docH'] + 1, c)
 
-    # 2·3순위 — 기본은 한 줄, 카드를 탭하면 근거(✓) + 플레이스타일 전체가 열린다.
+    # 2·3순위 — 기본은 접힘. 카드 어디를 탭해도(또는 빌드 줄 끝 버튼) 근거 + 설명이 열린다.
     CARD2 = """() => {
         const card = document.querySelectorAll('#recList .rec-card')[1];
-        const box = card.querySelector('.playstyle-box');
-        const txt = card.querySelector('.ps-text');
+        const tip = card.querySelector('.rec-tip');
         const pill = card.querySelector('.rec-meta .reason-pill');
         return { open: card.classList.contains('open'),
-                 boxShown: box ? getComputedStyle(box).display !== 'none' : false,
+                 tipH: Math.round(tip.getBoundingClientRect().height),
                  pillShown: pill ? getComputedStyle(pill).display !== 'none' : false,
-                 clamp: getComputedStyle(txt).webkitLineClamp || 'none',
-                 sh: txt.scrollHeight, ch: txt.clientHeight,
                  aria: card.querySelector('[data-rec-more]').getAttribute('aria-expanded') };
     }"""
     d = page.evaluate(CARD2)
-    check(f'{tag} 2순위는 기본이 접힘(근거·팁 숨김)',
-          not d['open'] and not d['boxShown'] and not d['pillShown'] and d['aria'] == 'false', d)
-    tap_at(page, '#recList .rec-card:nth-child(2)', True)
-    page.wait_for_timeout(300)
+    check(f'{tag} 2순위는 기본이 접힘(근거·설명 숨김)',
+          not d['open'] and d['tipH'] == 0 and not d['pillShown'] and d['aria'] == 'false', d)
+    tap_at(page, '#recList .rec-card:nth-child(2) .rec-builds', True)
+    page.wait_for_timeout(380)
     e = page.evaluate(CARD2)
     check(f'{tag} 2순위 카드 탭 → 근거 + 플레이스타일 펼침',
-          e['open'] and e['boxShown'] and e['pillShown'] and e['clamp'] in ('none', '')
-          and e['sh'] <= e['ch'] + 1 and e['aria'] == 'true', e)
-    tap_at(page, '#recList .rec-card:nth-child(2)', True)
-    page.wait_for_timeout(300)
+          e['open'] and e['tipH'] > 40 and e['pillShown'] and e['aria'] == 'true', e)
+    tap_at(page, '#recList .rec-card:nth-child(2) .rec-builds', True)
+    page.wait_for_timeout(380)
     f2 = page.evaluate(CARD2)
     check(f'{tag} 2순위 카드 다시 탭 → 접힘',
-          not f2['open'] and not f2['boxShown'] and f2['aria'] == 'false', f2)
+          not f2['open'] and f2['tipH'] == 0 and f2['aria'] == 'false', f2)
 
     # 밴됨은 카드 펼침을 건드리지 않는다 — 밴만 처리된다.
     bans0 = page.evaluate("document.querySelector('#banCount').textContent")

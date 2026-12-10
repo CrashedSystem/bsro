@@ -556,24 +556,49 @@
   .rec-meta .reason-pill.warn { color: var(--warn); }
   .rec-meta .build-pill b { color: var(--label); font-weight: 600; }
 
+  /* 스파/가젯 — 카드마다 전용 줄. 아이콘 + 자리 배지 + 큰 이름.
+     (2026-12-10) 예전엔 .rec-meta 한 줄에 10~13px 인라인 글자로 섞여 있어
+     "가젯·스파 설정이 비직관적"이라는 제보가 있었다. */
+  .rec-builds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .rec-build {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    padding: 6px 9px; border-radius: 11px; background: var(--surface-2);
+  }
+  .rec-build .rb-ico { position: relative; flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; }
+  .rec-build .rb-img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .rec-build .rb-ico .ic { position: absolute; inset: 0; margin: auto; color: var(--label-2); }
+  .rec-build .rb-txt { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .rec-build .rb-slot { font-size: 11px; font-weight: 600; color: var(--label-2); letter-spacing: 0.01em; }
+  .rec-build .rb-name {
+    font-size: 15px; font-weight: 600; color: var(--label);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
   .underdog { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 12px; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--warn); }
   .underdog::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; align-self: center; }
   .underdog-sub { font-weight: 400; color: var(--label-2); }
 
-  .playstyle-box { position: relative; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.55; color: var(--label); }
-  .playstyle-box .ps-title { font-size: 12px; font-weight: 500; color: var(--label-2); margin-bottom: 4px; }
-  /* 펼침 화살표 — 넓은 화면은 팁이 전부 보이므로 표시하지 않는다(플로팅·모바일에서만) */
-  .rec-more {
-    display: none; position: absolute; right: 4px; bottom: 4px; z-index: 1;
-    align-items: center; justify-content: center; width: 30px; height: 30px;
-    padding: 0; border: 0; border-radius: 50%; cursor: pointer;
-    background: var(--accent-soft); color: var(--accent-text);
-    transition: transform 0.18s var(--ease), background 0.18s var(--ease);
+  /* 운영법(플레이스타일) — 기본은 접힘. 버튼이나 카드 탭으로 펼친다.
+     grid-template-rows 0fr↔1fr 로 높이를 애니메이션한다(접힌 높이는 정확히 0). */
+  .rec-tip-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    grid-column: 1 / -1; justify-self: start; margin-top: 2px;
+    padding: 0 12px; min-height: 34px;
+    border: 0; border-radius: 10px; background: var(--fill); color: var(--label-2);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .rec-more svg { display: block; }
-  .rec-more.up { transform: rotate(180deg); }
-  .rec-more:active { background: rgba(10, 132, 255, 0.30); }
-  .rec-more.hide { display: none; }
+  .rec-tip-btn .ic { display: block; transition: transform 0.18s var(--ease); }
+  .rec-tip-btn.up .ic { transform: rotate(180deg); }
+  .rec-tip-btn:active { background: var(--fill-2); color: var(--label); }
+  .rec-tip {
+    display: grid; grid-template-rows: 0fr;
+    transition: grid-template-rows 0.24s var(--ease);
+  }
+  .rec-tip > .rec-tip-clip { overflow: hidden; min-height: 0; }
+  .rec-card.open .rec-tip { grid-template-rows: 1fr; }
+  .playstyle-box { margin-top: 8px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.55; color: var(--label); }
+  .playstyle-box .ps-title { font-size: 12px; font-weight: 500; color: var(--label-2); margin-bottom: 4px; }
 
   .trio-box { margin-top: 18px; padding: 0 4px; font-size: 13px; line-height: 1.55; color: var(--label-2); }
   .trio-box strong { display: block; font-size: 15px; font-weight: 600; color: var(--label); margin-bottom: 2px; }
@@ -847,18 +872,21 @@
   body.mobile .rec-score .rs-v { font-size: 24px; }
   body.mobile .rec-meta { font-size: 12.5px; margin-top: 8px; line-height: 1.5; }
   body.mobile .rec-meta .reason-pill, body.mobile .rec-meta .build-pill { font-size: 12.5px; }
-  body.mobile .playstyle-box { font-size: 13px; padding: 9px 11px; margin-top: 8px; }
+  body.mobile .rec-builds { margin-top: 10px; gap: 6px; }
+  body.mobile .rec-build { padding: 5px 8px; border-radius: 10px; gap: 7px; }
+  body.mobile .rec-build .rb-ico { width: 26px; height: 26px; }
+  body.mobile .rec-build .rb-slot { font-size: 10.5px; }
+  body.mobile .rec-build .rb-name { font-size: 14px; }
+  body.mobile .rec-tip-btn { min-height: 36px; font-size: 13.5px; }
+  body.mobile .playstyle-box { font-size: 13px; padding: 9px 11px; }
   body.mobile .rec-card { cursor: pointer; }
-  body.mobile .rec-card:not(.top1) .playstyle-box,
-  body.mobile .rec-card:not(.top1) .reason-pill { display: none; }   /* 2·3순위는 한 줄로 — 탭하면 열린다 */
-  body.mobile .rec-card.top1 .playstyle-box .ps-text {
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  /* 2·3순위는 근거 줄을 접고 빌드 줄만 — 운영법은 같은 줄 끝의 작은 칩으로(높이 0) */
+  body.mobile .rec-card:not(.top1) .rec-meta,
+  body.mobile .rec-card:not(.top1) .reason-pill { display: none; }
+  body.mobile .rec-card:not(.top1) .rec-builds { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; }
+  body.mobile .rec-card:not(.top1) .rec-tip-btn {
+    grid-column: auto; justify-self: end; min-height: 28px; padding: 0 7px; font-size: 11px; gap: 3px;
   }
-  /* 펼침 화살표 — 접힌 팁 줄 끝에 살짝 얹어 자리를 차지하지 않게(0스크롤 유지) */
-  body.mobile .rec-more { display: inline-flex; }
-  body.mobile .rec-card:not(.top1) .rec-more { right: 8px; bottom: 8px; }
-  body.mobile .rec-card .playstyle-box .ps-text { padding-right: 30px; }   /* 화살표 자리를 비워 둔다(펼쳐도 줄바꿀 뿐 높이는 그대로) */
-  body.mobile .rec-card:not(.top1):not(.open) .rec-meta { padding-right: 38px; }
   body.mobile .trio-box { display: none; }
   body.mobile .gear-note { font-size: 11.5px; margin-top: 10px; line-height: 1.45; }
 
@@ -897,10 +925,12 @@
     body.mobile .controls-row { display: none; }
     body.mobile .rec-card { padding: 10px 12px; }
     body.mobile .rec-list { gap: 8px; }
+    /* 짧은 폰(높이 ≤800)에서는 기어 각주(약 50px)를 접어 3·추천 한 화면을 지킨다.
+       빌드 아이콘·설명이 각주보다 먼저다(2026-12-10 개편). */
+    body.mobile .gear-note { display: none; }
     body.mobile .rec-card:not(.top1) .rec-sub { display: none; }
     body.mobile .rec-meta { margin-top: 6px; }
-    body.mobile .rec-card.top1 .playstyle-box .ps-text { -webkit-line-clamp: 2; }
-    body.mobile .rec-card:not(.top1) .rec-meta { display: block; max-height: 20px; overflow: hidden; }
+    body.mobile .rec-builds { margin-top: 8px; }
     body.mobile .playstyle-box { margin-top: 6px; padding: 8px 10px; }
     body.mobile .rec-face .pt { width: 42px !important; height: 42px !important; }
     body.mobile .fact-line { margin-bottom: 4px; }
@@ -926,12 +956,8 @@
   /* ── 카드 펼침 — 탭한 카드만 근거 + 플레이스타일 전체 설명을 연다 ─────────────
      기본은 접힘(2·3순위 한 줄, 1순위 2~3줄 클램프)이라 단계마다 한 화면(0스크롤)은 그대로다.
      펼친 뒤에는 내용만큼 길어지고 그때부터 스크롤이 생긴다 — 사용자가 요청한 상태다. */
-  body.mobile .rec-card.open .rec-meta { max-height: none; overflow: visible; }
-  body.mobile .rec-card.open .playstyle-box .ps-text {
-    display: block; -webkit-line-clamp: unset; overflow: visible;
-  }
+  body.mobile .rec-card.open .rec-meta { display: flex; max-height: none; overflow: visible; }
   body.mobile .rec-card.open .reason-pill { display: inline; }
-  body.mobile .rec-card.open .playstyle-box { display: block; }
 
   /* ── 플로팅(팝업) 초압축 ──────────────────────────────────────────────────
      실제 안드로이드 '팝업 화면' 창은 280×450 ~ 320×500px 다. 이 창에서 1·2·3 단계가
@@ -1160,9 +1186,12 @@
   body.compact .fact-line { padding: 0 2px; margin-bottom: 4px; font-size: 10px; }
   body.compact .fact-line > div:first-child { font-size: 12px; }
   body.compact .fact-line .fact-sub { display: none; }
-  body.compact .rec-list { gap: 3px; }
-  body.compact .rec-card { padding: 6px 8px; border-radius: 10px; }
-  body.compact .rec-card.top1 { padding: 9px 10px; }
+  body.compact .rec-list { gap: 2px; }
+  /* 1순위 카드가 바로 아래에서 같은 이름을 보여 주므로 팩트 한 줄은 접고 그 자리를 빌드·버튼에 준다.
+     (추천이 없을 때는 빈 풀·남은 픽 없음 안내가 여기 있으므로 그대로 둔다) */
+  body.compact.has-rec .fact-line { display: none; }
+  body.compact .rec-card { padding: 5px 8px; border-radius: 10px; }
+  body.compact .rec-card.top1 { padding: 8px 10px; }
   body.compact .rec-top { gap: 8px; }
   body.compact .rec-face .pt { width: 34px !important; height: 34px !important; border-radius: 9px; }
   body.compact .rec-card.top1 .rec-face .pt { width: 42px !important; height: 42px !important; border-radius: 11px; }
@@ -1174,29 +1203,35 @@
   body.compact .rec-card.top1 .rec-score .rs-v { font-size: 22px; }
   body.compact .rec-ban { min-height: 22px; padding: 3px 8px; font-size: 10px; }
   body.compact .lv { font-size: 9px; padding: 0 4px; }
-  body.compact .rec-meta { margin-top: 5px; font-size: 10px; line-height: 1.45; }
-  /* 근거는 1순위 카드에만 — 2·3순위는 스파·가젯 한 줄만 남겨 세로를 번다 */
+  body.compact .rec-meta { margin-top: 3px; font-size: 10px; line-height: 1.4; }
+  /* 근거는 1순위 카드에만 — 2·3순위는 빌드 줄만 남겨 세로를 번다 */
   body.compact .rec-card:not(.top1) .reason-pill { display: none; }
   body.compact .rec-meta .reason-pill, body.compact .rec-meta .build-pill { font-size: 10px; }
   body.compact .rec-meta .reason-pill::before, body.compact .rec-meta .build-pill::before { margin: 0 4px; }
   body.compact .underdog { margin-top: 4px; font-size: 10px; }
   body.compact .underdog-sub { display: none; }
-  body.compact .playstyle-box { margin-top: 5px; padding: 5px 7px; font-size: 10.5px; line-height: 1.35; border-radius: 8px; }
+  /* 빌드 줄 — 280px 창에서도 아이콘·자리·이름이 한 줄에 읽히게 */
+  body.compact .rec-builds { margin-top: 4px; gap: 4px; }
+  body.compact .rec-build { padding: 3px 6px; border-radius: 8px; gap: 5px; }
+  body.compact .rec-build .rb-ico { width: 20px; height: 20px; }
+  body.compact .rec-build .rb-txt { line-height: 1.1; }
+  body.compact .rec-build .rb-slot { font-size: 9px; }
+  body.compact .rec-build .rb-name { font-size: 12px; }
+  body.compact .rec-tip-btn { min-height: 22px; padding: 0 8px; font-size: 10.5px; gap: 3px; border-radius: 7px; margin-top: 0; }
+  body.compact .playstyle-box { padding: 6px 8px; font-size: 10.5px; line-height: 1.35; border-radius: 8px; }
   body.compact .playstyle-box .ps-title { display: none; }
   body.compact .rec-card { cursor: pointer; }
-  body.compact .rec-card:not(.top1) .playstyle-box { display: none; }
-  body.compact .rec-card.top1 .playstyle-box .ps-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  body.compact .rec-more { display: inline-flex; width: 22px; height: 22px; right: 3px; bottom: 3px; }
-  body.compact .rec-more svg { width: 11px; height: 11px; }
-  body.compact .rec-card .playstyle-box .ps-text { padding-right: 22px; }
-  body.compact .rec-card:not(.top1):not(.open) .rec-meta { padding-right: 26px; }
-  /* 탭한 카드만 근거 + 플레이스타일 전체 설명 */
-  body.compact .rec-card.open .playstyle-box .ps-text {
-    display: block; -webkit-line-clamp: unset; overflow: visible;
+  /* 2·3순위 — 빌드 줄 끝에 화살표만(높이를 늘리지 않는다). 카드를 탭해도 열린다. */
+  body.compact .rec-card:not(.top1) .rec-meta { display: none; }
+  body.compact .rec-card:not(.top1) .rec-builds { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; }
+  body.compact .rec-card:not(.top1) .rec-tip-btn {
+    grid-column: auto; justify-self: end; justify-content: center;
+    width: 22px; min-height: 22px; padding: 0; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent-text);
   }
+  body.compact .rec-card:not(.top1) .rec-tip-btn .rtb-label { display: none; }
+  body.compact .rec-card.open .rec-meta { display: flex; }
   body.compact .rec-card.open .reason-pill { display: inline; }
-  body.compact .rec-card.open .playstyle-box { display: block; }
-  body.compact .rec-card:not(.top1).open .playstyle-box .ps-title { display: block; }   /* 열었을 때만 제목 */
   body.compact .trio-box, body.compact .gear-note { display: none; }
 
   /* 모달 — 플로팅에서는 검색·목록에 집중 */

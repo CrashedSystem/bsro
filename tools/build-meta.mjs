@@ -6,15 +6,18 @@
 //   2. Draft Lookout: 최신 맵별 승률/표본 + 로스터(공식 ID). 실패해도 빌드는 계속된다.
 //   3. 한국어 공식명 : curated-ko.json (공식 명칭 1:1 매핑. 발번역 금지 원칙)
 //   4. 초상화        : bsro/assets/portraits/{id}.png 로 내려받아 커밋한다.
+//   5. 스파/가젯     : brawlapi.com 의 starPowers/gadgets 배열(게임 안 1·2번 순서)을
+//                     meta.json 의 sp/gd 에 넣고, 아이콘을 assets/builds/ 로 내려받는다.
 //
 // 출력:
 //   data/meta.json        버전·해시 포함. 앱이 hash만 보고 갱신 여부를 판단한다.
 //   data/meta-meta.json   빌드 요약(디버깅/CI 로그용)
 //
 // 사용:
-//   node tools/build-meta.mjs [--offline] [--maps=3] [--no-portraits]
+//   node tools/build-meta.mjs [--offline] [--maps=3] [--no-portraits] [--builds-only]
 //   --offline      네트워크를 쓰지 않고 legacy seed + 기존 meta.json만 사용
 //   --maps=N       Draft Lookout에서 새로 긁을 맵 수 (기본 24, 테스트용)
+//   --builds-only  승률·맵은 그대로 두고 스파/가젯 매핑·아이콘만 갱신(수동 보수용)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -27,12 +30,15 @@ const args = process.argv.slice(2);
 const OFFLINE = args.includes('--offline');
 const NO_PORTRAITS = args.includes('--no-portraits');
 const MAP_LIMIT = Number((args.find(a => a.startsWith('--maps=')) || '').split('=')[1] || 24);
+const BUILDS_ONLY = args.includes('--builds-only');
 
 const SEED = path.join(ROOT, 'tools', 'seeds', 'legacy-seed.json');
 const CURATED = path.join(ROOT, 'data', 'curated-ko.json');
 const OUT = path.join(ROOT, 'data', 'meta.json');
 const OUT_META = path.join(ROOT, 'data', 'meta-meta.json');
 const PORTRAITS = path.join(ROOT, 'assets', 'portraits');
+const BUILDS = path.join(ROOT, 'assets', 'builds');
+const BRAWLAPI = 'https://api.brawlapi.com/v1/brawlers';
 
 const DL = 'https://draftlookout.com';
 const UA = 'Mozilla/5.0 (compatible; bsro-metabuilder/1.0; +https://github.com/CrashedSystem/bsro)';
@@ -106,11 +112,112 @@ async function downloadPortrait(officialId) {
   return 'downloaded';
 }
 
+// ── 4. 스파/가젯 ─────────────────────────────────────────────────────────
+// brawlapi.com: 브롤러마다 starPowers / gadgets 가 **게임 안 1·2번 자리 순서**로 온다.
+// data/curated-ko.json 의 한국어 이름 배열도 같은 순서다(109종 대조).
+// meta.json 에는 아이콘을 그릴 숫자 ID 만 sp / gd 로 넣는다(파일 크기를 아끼고,
+// 이름은 이미 build 에 있다). 아이콘은 assets/builds/{star|gadget}/{id}.png.
+async function fetchBuildMap() {
+  if (OFFLINE) return null;
+  const text = await get(BRAWLAPI);
+  if (!text) return null;
+  try {
+    const list = (JSON.parse(text).list) || [];
+    const map = new Map();
+    for (const b of list) {
+      map.set(String(b.id), {
+        sp: (b.starPowers || []).map(s => Number(s.id)).filter(Boolean),
+        gd: (b.gadgets || []).map(g => Number(g.id)).filter(Boolean),
+      });
+    }
+    log('brawlapi 스파/가젯', map.size, '종');
+    return map;
+  } catch (e) {
+    log('brawlapi 파싱 실패', e.message);
+    return null;
+  }
+}
+
+function buildIconUrl(kind, id) {
+  const dir = kind === 'star' ? 'star-powers' : 'gadgets';
+  // borderless(투명)는 최신 브롤러에 아직 없다. regular 는 109종 전부 있고,
+  // 금별(스파)/초록(가젯) 테두리가 붙어 있어 어느 쪽인지 더 빨리 읽힌다.
+  return `https://cdn.brawlify.com/${dir}/regular/${id}.png`;
+}
+
+async function downloadBuildIcon(kind, id) {
+  const dir = path.join(BUILDS, kind === 'star' ? 'star' : 'gadget');
+  const dest = path.join(dir, `${id}.png`);
+  if (fs.existsSync(dest) && fs.statSync(dest).size > 500) return 'cached';
+  fs.mkdirSync(dir, { recursive: true });
+  const buf = await get(buildIconUrl(kind, id), false);
+  if (!buf || buf.length < 500) return 'failed';
+  fs.writeFileSync(dest, buf);
+  return 'downloaded';
+}
+
+// brawlers 배열에 sp/gd 를 붙인다. brawlapi 에 없는 브롤러(신규·미공개)는
+// 이전 meta.json 값을 유지하고, 그것도 없으면 null 로 둔다(화면은 글리프로 대체).
+async function attachBuilds(brawlers, buildMap, prevBrawlers) {
+  const prevById = new Map((prevBrawlers || []).map(b => [b.id, b]));
+  let mapped = 0, kept = 0, none = 0;
+  for (const b of brawlers) {
+    const a = buildMap && b.officialId ? buildMap.get(String(b.officialId)) : null;
+    const old = prevById.get(b.id);
+    if (a && a.sp.length) {
+      b.sp = a.sp;
+      b.gd = a.gd;
+      mapped++;
+    } else if (old && Array.isArray(old.sp) && old.sp.length) {
+      b.sp = old.sp;
+      b.gd = old.gd || null;
+      kept++;
+    } else {
+      b.sp = null;
+      b.gd = null;
+      none++;
+    }
+  }
+  const stats = { mapped, kept, none, icons: { downloaded: 0, cached: 0, failed: 0 } };
+  if (NO_PORTRAITS) return stats;
+  for (const b of brawlers) {
+    for (const [kind, ids] of [['star', b.sp], ['gadget', b.gd]]) {
+      for (const id of ids || []) {
+        const r = await downloadBuildIcon(kind, id);
+        stats.icons[r === 'downloaded' ? 'downloaded' : r === 'cached' ? 'cached' : 'failed']++;
+      }
+    }
+  }
+  log('스파/가젯 매핑', JSON.stringify({ mapped, kept, none }), '· 아이콘', JSON.stringify(stats.icons));
+  return stats;
+}
+
 // ── main ────────────────────────────────────────────────────────────────
 const seed = readJson(SEED, null);
 if (!seed) { console.error('legacy seed 없음:', SEED); process.exit(1); }
 const curated = readJson(CURATED, { names: {}, aliases: {} });
 const prev = readJson(OUT, null);
+
+// --builds-only: 승률·맵 데이터는 그대로 두고 스파/가젯 매핑·아이콘만 갱신한다.
+// (6시간 자동 갱신이 아니라, brawlapi 에 새 브롤러가 올라왔을 때 수동으로 돌리는 보수 경로)
+if (BUILDS_ONLY) {
+  if (!prev) { console.error('meta.json 없음:', OUT); process.exit(1); }
+  const brawlers = prev.brawlers || [];
+  const map = await fetchBuildMap();
+  const stats = await attachBuilds(brawlers, map, brawlers);
+  const core = { ...prev };
+  delete core.version;
+  delete core.hash;
+  core.counts = { ...(prev.counts || {}), withBuilds: brawlers.filter(b => Array.isArray(b.sp) && b.sp.length).length };
+  const hash = crypto.createHash('sha256').update(JSON.stringify(core)).digest('hex');
+  const meta = { ...core, version: new Date().toISOString().slice(0, 10) + '+' + hash.slice(0, 12), hash };
+  fs.writeFileSync(OUT, JSON.stringify(meta, null, 1) + '\n');
+  fs.writeFileSync(OUT_META, JSON.stringify({
+    version: meta.version, hash, generatedAt: meta.generatedAt, counts: meta.counts, builds: stats,
+  }, null, 2) + '\n');
+  log('완료(빌드만)', meta.version, JSON.stringify(meta.counts));
+  process.exit(0);
+}
 
 // 로스터: seed(109종, 검증된 한국어명/상성/스타일)이 기준. 공식 ID는 DL에서 보강.
 const roster = await fetchRoster();
@@ -193,6 +300,11 @@ if (roster) {
   });
 }
 if (extras.length) log('seed에 없는 신규 브롤러', extras.length, extras.slice(0, 10));
+
+// ── 스파/가젯 아이콘 매핑 (2026-12-10) ─────────────────────────────────
+// 모든 브롤러에 sp(스파 ID 배열)·gd(가젯 ID 배열)를 붙인다. 실패하면 이전 meta.json 값 유지.
+const buildMap = await fetchBuildMap();
+const buildStats = await attachBuilds(brawlers, buildMap, prev ? prev.brawlers : []);
 
 // 맵별 승률 테이블 (공식 ID 기준 → 앱 이미지 매칭과 같은 키)
 const mapWr = {};
@@ -282,7 +394,8 @@ const metaCore = {
     mapWr: fetchedMaps ? `draftlookout.com/maps (${fetchedMaps} maps)` : 'legacy-seed (2026-11-23~12-07)',
     legacy: seed._provenance,
   },
-  counts: { brawlers: brawlers.length, maps: maps.length, withOfficialId: brawlers.filter(b => b.officialId).length },
+  counts: { brawlers: brawlers.length, maps: maps.length, withOfficialId: brawlers.filter(b => b.officialId).length,
+            withBuilds: brawlers.filter(b => Array.isArray(b.sp) && b.sp.length).length },
 };
 const hash = crypto.createHash('sha256').update(JSON.stringify(metaCore)).digest('hex');
 const meta = { ...metaCore, version: now.slice(0, 10) + '+' + hash.slice(0, 12), hash };
@@ -291,7 +404,7 @@ fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(meta, null, 1) + '\n');
 fs.writeFileSync(OUT_META, JSON.stringify({
   version: meta.version, hash, generatedAt: now, counts: meta.counts,
-  sources: meta.sources, mapsFetched: fetchedMaps, portraits: portraitStats, extras,
+  sources: meta.sources, mapsFetched: fetchedMaps, portraits: portraitStats, builds: buildStats, extras,
 }, null, 2) + '\n');
 
 log('완료', meta.version);

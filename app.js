@@ -1122,7 +1122,7 @@
       const vh = vv ? vv.height : window.innerHeight;
       const r = $('floatSearch').getBoundingClientRect();
       const below = Math.round(vh - r.bottom - 10);
-      const above = Math.round(r.top - (isCompact() ? 4 : 60));
+      const above = Math.round(r.top - (isCompact() ? 8 : 60));
       const up = below < 200 && above > below;
       box.classList.toggle('up', up);
       const avail = up ? above : below;

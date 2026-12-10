@@ -633,6 +633,7 @@ def main():
         print('[소형 인라인 검색]')
         run_inline(browser, '모바일', 390, 844, 'mobile')
         run_inline(browser, '초압축', 280, 450, 'float')
+        run_inline(browser, '키보드 300×240', 300, 240, 'float')
         print('[키보드]')
         run_keyboard(browser, 360, 740, 340, '모바일')
         run_keyboard(browser, 300, 460, 240, '플로팅')

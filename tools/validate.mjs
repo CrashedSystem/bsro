@@ -298,8 +298,39 @@ ok(/body \{[^}]*overflow-x: clip;[^}]*overscroll-behavior-y: auto;/.test(html) &
   !/body \{[^}]*overscroll-behavior-y: none/.test(html),
   'body 스크롤 차단(overscroll-behavior/overflow) 규칙 남아 있음');
 // 기어 각주 — '기어 자유' 표기는 사라지고 맨 아래 작은 각주만
-ok(/id="gearNote"/.test(html) && /피해 \+ 보호막/.test(html) && /알빠 아님/.test(html), '기어 각주 없음');
+ok(/id="gearNote"/.test(html) && /피해 \+ 보호막/.test(html) && /조정하시면 됩니다/.test(html), '기어 각주 없음');
+ok(!/알빠/.test(html + app + read('README.md')), "기어 각주에 비속어('알빠')가 남아 있음");
 ok(!/기어 자유/.test(html + app + read('README.md')), "'기어 자유' 표기가 남아 있음");
+
+// ── 2026-12-10 3단 레이아웃: 플로팅(≤340폭·≤580높이) · 모바일(≤900) · 데스크톱(≥901) ──
+ok(/FLOAT_MAX_W = 340/.test(app) && /FLOAT_MAX_H = 580/.test(app) && /MOBILE_MAX_W = 900/.test(app),
+  '세 단 경계(340폭·580높이·900폭) 없음');
+ok(/function computeLayout/.test(app) && /document\.body\.classList\.toggle\('mobile'/.test(app) &&
+  /dataset\.layout = layout/.test(app),
+  '모바일 레이아웃 판정(body.mobile·data-layout) 없음');
+ok(/body\.mobile \.steps \{/.test(html) && /body\.mobile\[data-step="1"\] \.s1/.test(html),
+  '모바일이 1·2·3 단계 넘기기를 쓰지 않음');
+ok(/body\.mobile \.mj \.pt \{ width: 42px/.test(html) &&
+  /body\.mobile \.step-tabs button \{[^}]*min-height: 44px/.test(html) &&
+  /body\.mobile \.map-btn \{ min-height: 78px/.test(html),
+  '모바일 터치 타깃·카드 크기(44px) 아님');
+ok(/@media \(min-width: 901px\) \{\s*\.layout \{ grid-template-columns: minmax\(0, 1\.02fr\)/.test(html),
+  '데스크톱 2단 시작 폭이 901px 이 아님');
+ok(/id="btnPool"/.test(html) && /body\.mobile\.pool-sheet \.pool-card \{/.test(html),
+  '모바일 내 11렙 풀(헤더 버튼·시트) 없음');
+
+// 소형 인라인 검색 — 큰 모달 대신 검색창 바로 아래 목록
+ok(/id="floatSearchResults"/.test(html) && /\.inline-results \{/.test(html), '인라인 검색 결과 컨테이너 없음');
+ok(/function renderInlineSearch/.test(app) && /function addFromInline/.test(app) && /INLINE_MAX = 8/.test(app),
+  '인라인 검색 로직 없음');
+ok(!/openModal\(state\.pickTarget, v\)/.test(app), '소형 검색이 아직 큰 모달을 연다');
+ok(/data-mj-search/.test(app) && /isStepwise\(\)/.test(app) && /inp\.focus\(\)/.test(app),
+  '검색 타일이 인라인 검색으로 이어지지 않음');
+
+// 새 판 — 밴·픽뿐 아니라 모드·맵 선택까지 초기 화면으로
+ok(/state\.modePicker = true/.test(app) && /localStorage\.removeItem\(LS\.map\)/.test(app) &&
+  /state\.slot = null/.test(app),
+  '새 판이 모드·맵·픽 번호를 초기화하지 않음');
 
 if (errs.length) {
   console.error('검증 실패', errs.length, '건');

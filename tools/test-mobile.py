@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""실기기 레이아웃 회귀 테스트 — 진짜 크로미움으로 모바일/플로팅/키보드 상황을 만든다.
+"""실기기 레이아웃 회귀 테스트 — 진짜 크로미움으로 모바일/플로팅/데스크톱/키보드 상황을 만든다.
 
 jsdom(tools/test-web.mjs)은 scrollY·getBoundingClientRect 를 계산하지 못한다. 그래서
-"버튼을 누르면 화면이 위로 튄다", "키보드가 올라오면 결과 목록이 찌그러진다" 같은
-증상은 여기서만 잡힌다. 브라우저가 없으면 SKIP 으로 끝난다(푸시를 막지 않는다).
+"버튼을 누르면 화면이 위로 튄다", "키보드가 올라오면 결과 목록이 찌그러진다",
+"모바일 한 단계가 화면을 넘친다" 같은 증상은 여기서만 잡힌다.
+
+세 단(2026-12-10):
+    플로팅  ≤340 폭 또는 ≤580 높이(또는 [플로팅] 직접) — 280×450·300×460 스크롤 0
+    모바일  341~900 폭 · 580 초과 높이 — 1·2·3 단계를 큼직하게, 단계마다 한 화면
+    데스크톱 ≥901 폭 — 좌(입력)·우(추천) 2단
+
+브라우저가 없으면 SKIP 으로 끝난다(푸시를 막지 않는다).
 
 필요:
     pip install playwright && python -m playwright install chromium
@@ -21,6 +28,13 @@ import sys
 import threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SHOTS = ROOT.parent.parent / 'downloads' / 'bsro-2026-12-10'
+
+# 이 저장소 밖(root 없는) 환경에서 크로미움 라이브러리를 .tools/sysroot 에 풀어 두면 쓴다.
+_SYS = ROOT / '.tools' / 'sysroot'
+if (_SYS / 'usr' / 'lib' / 'x86_64-linux-gnu').is_dir():
+    _libs = f"{_SYS / 'usr/lib/x86_64-linux-gnu'}:{_SYS / 'lib/x86_64-linux-gnu'}"
+    os.environ['LD_LIBRARY_PATH'] = _libs + ':' + os.environ.get('LD_LIBRARY_PATH', '')
 
 try:
     from playwright.sync_api import sync_playwright
@@ -60,7 +74,9 @@ STATE = """() => ({
   docW: document.documentElement.scrollWidth,
   vw: window.innerWidth, vh: window.innerHeight,
   vv: window.visualViewport ? Math.round(window.visualViewport.height) : null,
+  layout: document.body.dataset.layout || '',
   compact: document.body.classList.contains('compact'),
+  mobile: document.body.classList.contains('mobile'),
   kb: document.body.classList.contains('kb-open'),
   step: document.body.dataset.step || '',
   active: (document.activeElement && (document.activeElement.id || document.activeElement.tagName)) || ''
@@ -69,6 +85,13 @@ STATE = """() => ({
 
 def wait_ready(page):
     page.wait_for_function("document.querySelectorAll('#recList .rec-card').length > 0", timeout=25000)
+
+
+def ensure_mode(page):
+    """첫 방문이면 모드 6개 선택 화면이다 — 테스트는 젬 그랩을 골라 맵·밴을 연다."""
+    page.evaluate("(() => { const t = document.querySelector('#modeTabs');"
+                  " if (t && !t.hidden) document.querySelectorAll('#modeTabs button')[0].click(); })()")
+    page.wait_for_timeout(180)
 
 
 def scroll_bottom(page):
@@ -102,8 +125,10 @@ def run_scroll(browser, tag, width, height, query='', mobile=True):
     page = ctx.new_page()
     page.goto(BASE + query, wait_until='networkidle')
     wait_ready(page)
+    ensure_mode(page)
+    stepwise = page.evaluate("document.body.dataset.layout") != 'desktop'
     for step in (1, 2, 3):
-        if mobile:
+        if stepwise:
             goto_step(page, step)
         page.evaluate('window.scrollTo(0, 0)')
         page.wait_for_timeout(180)
@@ -221,7 +246,27 @@ def goto_step(page, n):
     page.wait_for_timeout(160)
 
 
-def run_layout(browser, tag, width, height, mobile, query=''):
+def open_pool_edit(page, layout):
+    """풀 편집(109칩)·무료 만렙을 연다 — 모바일은 헤더 [내 풀] 시트를 먼저 올린다."""
+    if layout == 'float':
+        page.evaluate("document.querySelector('#fTag').click()")
+    elif layout == 'mobile':
+        page.evaluate("document.querySelector('#btnPool').click()")
+    page.wait_for_timeout(240)
+    page.evaluate("document.querySelector('#btnPoolEdit').click()")
+    page.wait_for_timeout(240)
+
+
+def close_pool(page, layout):
+    if layout == 'float':
+        page.evaluate("document.querySelector('#fTag').click()")   # 시트 접기
+        page.evaluate("document.querySelector('#btnPoolSheetClose').click()")
+    elif layout == 'mobile':
+        page.evaluate("const b=document.querySelector('#btnPoolSheetClose'); if (b) b.click();")
+    page.wait_for_timeout(160)
+
+
+def run_layout(browser, tag, width, height, mobile, query='', expect=''):
     """한 화면 크기에서 '버튼을 누를 때마다 화면이 튀지 않는가'를 전수 확인."""
     ctx = browser.new_context(viewport={'width': width, 'height': height},
                               is_mobile=mobile, has_touch=mobile, device_scale_factor=2)
@@ -230,25 +275,28 @@ def run_layout(browser, tag, width, height, mobile, query=''):
     page.goto(BASE + query, wait_until='networkidle')
     wait_ready(page)
     st = page.evaluate(STATE)
-    print(f'  · {tag} {width}x{height} compact={st["compact"]} docH={st["docH"]} vh={st["vh"]}')
+    layout = st['layout']
+    print(f'  · {tag} {width}x{height} layout={layout} compact={st["compact"]} docH={st["docH"]} vh={st["vh"]}')
+    if expect:
+        check(f'{tag} 레이아웃 = {expect}', layout == expect, layout)
     check(f'{tag} 가로 넘침 없음', st['docW'] <= st['vw'] + 1, f'docW {st["docW"]} vw {st["vw"]}')
+    ensure_mode(page)
 
+    stepwise = layout != 'desktop'
     targets = [
-        ('맵 버튼', '#mapGrid button:nth-child(2)', None),
-        ('모드 탭', '#modeTabs button:nth-child(2)', None),
-        ('밴 초상화', '#banMajor [data-mj]', None),
+        ('맵 버튼', '#mapGrid button:nth-child(2)', 1 if stepwise else None),
+        ('밴 초상화', '#banMajor [data-mj]', 1 if stepwise else None),
         ('밴 TOP3', '#banBox [data-qban]', None),
-        ('픽 번호', '#slotSeg button[data-slot="3"]', 2),
-        ('선픽/막픽', '#phaseSeg button:nth-child(2)', 2),
-        ('아군 초상화', '#allyMajor [data-mj]', 2),
-        ('픽 대상 전환', '#pickTargetSeg button[data-target="enemy"]', 2),
-        ('추천 밴됨', '#recList [data-rec-ban]', 3),
+        ('픽 번호', '#slotSeg button[data-slot="3"]', 2 if stepwise else None),
+        ('아군 초상화', '#allyMajor [data-mj]', 2 if stepwise else None),
+        ('픽 대상 전환', '#pickTargetSeg button[data-target="enemy"]', 2 if stepwise else None),
+        ('추천 밴됨', '#recList [data-rec-ban]', 3 if stepwise else None),
     ]
     jumps = []
     for label, sel, step in targets:
         if step:
             goto_step(page, step)
-        scroll_bottom(page)
+        scroll_bottom(page) if not stepwise else None
         if not bring(page, sel):          # 테스트가 요소를 화면 안으로 가져온 뒤
             continue
         before = page.evaluate(STATE)     # 그 상태를 기준점으로 삼는다
@@ -265,11 +313,9 @@ def run_layout(browser, tag, width, height, mobile, query=''):
     check(f'{tag} 버튼 연속 탭 시 scrollY 안 튐', not jumps, ' / '.join(jumps) or 'jump 0')
 
     # 내부 목록 스크롤 보존 — 풀 편집 시트에서 칩을 눌러도 보던 자리 유지
-    if st['compact']:
-        page.evaluate("document.querySelector('#fTag').click()")
-    else:
-        page.evaluate("document.querySelector('#btnTagEdit') ? 0 : document.querySelector('#btnPoolEdit').click()")
-    page.wait_for_timeout(200)
+    if stepwise:
+        goto_step(page, 1) if layout == 'mobile' else None
+    open_pool_edit(page, layout)
     page.evaluate("document.querySelector('#poolGrid').scrollTop = 420")
     page.wait_for_timeout(120)
     top0 = page.evaluate("document.querySelector('#poolGrid').scrollTop")
@@ -278,10 +324,12 @@ def run_layout(browser, tag, width, height, mobile, query=''):
         top1 = page.evaluate("document.querySelector('#poolGrid').scrollTop")
         check(f'{tag} 11렙 목록 스크롤 유지', abs(top1 - top0) <= 2, f'{top0} → {top1}')
     page.evaluate("document.querySelector('#poolGrid') && (document.querySelector('#poolGrid').scrollTop = 0)")
+    close_pool(page, layout)
 
     # 모달: 열고, 정렬·역할 칩을 눌러도 페이지가 안 튐
-    goto_step(page, 2) if st['compact'] else None
-    page.evaluate("document.querySelector('[data-act=\"add-ban\"]').click()")
+    if stepwise:
+        goto_step(page, 1)
+    page.evaluate("document.querySelector('[data-act=\\\"add-ban\\\"]').click()")
     page.wait_for_timeout(220)
     open_ok = page.evaluate("document.querySelector('#modalBackdrop').classList.contains('open')")
     check(f'{tag} 모달 열림', open_ok)
@@ -299,15 +347,160 @@ def run_layout(browser, tag, width, height, mobile, query=''):
     ctx.close()
 
 
+def run_views(browser, tag, width, height, mobile, expect, shot=None):
+    """세 단 검증의 핵심 — 단계마다 '한 화면'에 들어오는가 + 스크린샷."""
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=mobile, has_touch=mobile, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: check(f'{tag} 페이지 오류 없음', False, e))
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    st = page.evaluate(STATE)
+    print(f'  · {tag} {width}x{height} layout={st["layout"]}')
+    check(f'{tag} 레이아웃 = {expect}', st['layout'] == expect, st['layout'])
+    if expect == 'desktop':
+        cols = page.evaluate("getComputedStyle(document.querySelector('.layout')).gridTemplateColumns")
+        check(f'{tag} 좌·우 2단', len(cols.split()) == 2, cols)
+        check(f'{tag} 단계 탭은 숨김(한 화면에 전부)', page.evaluate(
+            "getComputedStyle(document.querySelector('#stepNav')).display") == 'none')
+        check(f'{tag} 풀 카드가 늘 보임', page.evaluate(
+            "getComputedStyle(document.querySelector('.pool-card')).display") != 'none')
+        check(f'{tag} [내 풀] 헤더 버튼은 숨김', page.evaluate(
+            "getComputedStyle(document.querySelector('#btnPool')).display") == 'none')
+        if shot:
+            page.screenshot(path=str(shot))
+        ctx.close()
+        return
+
+    # 플로팅·모바일: 단계 탭이 보이고, 단계마다 한 화면
+    check(f'{tag} 단계 탭 보임', page.evaluate(
+        "getComputedStyle(document.querySelector('#stepNav')).display") != 'none')
+    check(f'{tag} 단계 탭 3개', page.evaluate("document.querySelectorAll('#stepTabs button').length") == 3)
+    # 첫 방문(모드 6개 선택) 화면도 한 화면에
+    m0 = page.evaluate("() => ({docH: document.documentElement.scrollHeight, vh: innerHeight,"
+                      " picking: document.body.dataset.picking})")
+    check(f'{tag} step1(모드 선택) 한 화면', m0['docH'] <= m0['vh'] + 1, f'docH {m0["docH"]} / vh {m0["vh"]}')
+    if shot:
+        page.screenshot(path=str(shot).replace('.png', '-mode-picker.png'))
+    ensure_mode(page)
+    steps = [1, 2, 3]
+    for s in steps:
+        goto_step(page, s)
+        page.evaluate('window.scrollTo(0, 0)')
+        page.wait_for_timeout(150)
+        m = page.evaluate("() => ({docH: document.documentElement.scrollHeight, vh: innerHeight,"
+                          " step: document.body.dataset.step})")
+        check(f'{tag} step{s} 한 화면에 들어옴', m['docH'] <= m['vh'] + 1, f'docH {m["docH"]} / vh {m["vh"]}')
+        if shot:
+            page.screenshot(path=str(shot).replace('.png', f'-step{s}.png'))
+    # 단계 탭·화살표
+    goto_step(page, 1)
+    check(f'{tag} 1단계에서 ◀ 비활성', page.evaluate("document.querySelector('#stepPrev').disabled") is True)
+    page.evaluate("document.querySelector('#stepNext').click()")
+    page.wait_for_timeout(150)
+    check(f'{tag} ▶ 로 2단계', page.evaluate("document.body.dataset.step") == '2')
+    page.evaluate("document.querySelector('#stepNext').click()")
+    page.wait_for_timeout(150)
+    check(f'{tag} ▶ 로 3단계', page.evaluate("document.body.dataset.step") == '3')
+    check(f'{tag} 3단계에서 ▶ 비활성', page.evaluate("document.querySelector('#stepNext').disabled") is True)
+
+    # 터치 타깃 44px 이상 — 1단계(맵·밴)에서 잰다
+    if expect == 'mobile':
+        goto_step(page, 1)
+        ensure_mode(page)
+        sizes = page.evaluate("""() => {
+            const h = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().height) : 0; };
+            return { tab: h('#stepTabs button'), arrow: h('#stepNext'), map: h('#mapGrid button'),
+                     tile: h('#banMajor [data-mj]'), ico: h('#btnCompact') };
+        }""")
+        check(f'{tag} 단계 탭 44px 이상', sizes['tab'] >= 44, sizes)
+        check(f'{tag} 헤더 아이콘 버튼 44px', sizes['ico'] >= 44, sizes)
+        check(f'{tag} 맵 카드 큰 타일', sizes['map'] >= 68, sizes)
+        check(f'{tag} 초상화 타일 50px 이상', sizes['tile'] >= 50, sizes)
+
+    # 새 판 — 모드·맵까지 초기 화면으로
+    goto_step(page, 1)
+    ensure_mode(page)
+    page.evaluate("document.querySelector('#mapGrid button').click()")
+    page.wait_for_timeout(150)
+    page.evaluate("document.querySelector('#banMajor [data-mj]').click()")
+    page.wait_for_timeout(150)
+    before_reset = page.evaluate("({picking: document.body.dataset.picking, bans: document.querySelector('#banCount').textContent,"
+                                " map: localStorage.getItem('bsro_map_v2')})")
+    check(f'{tag} 초기화 전 밴·맵 있음', before_reset['bans'] == '1/6' and bool(before_reset['map']), before_reset)
+    reset_sel = '#fReset' if expect == 'float' else '#btnReset'
+    page.evaluate(f"document.querySelector('{reset_sel}').click()")
+    page.wait_for_timeout(250)
+    after_reset = page.evaluate("({picking: document.body.dataset.picking, mode: document.body.dataset.mode,"
+                               " bans: document.querySelector('#banCount').textContent, step: document.body.dataset.step,"
+                               " tabs: !document.querySelector('#modeTabs').hidden, banner: !document.querySelector('#modeBanner').hidden,"
+                               " map: localStorage.getItem('bsro_map_v2')})")
+    check(f'{tag} 새 판 → 모드·맵 선택 화면', after_reset['picking'] == '1' and after_reset['tabs'] and
+          not after_reset['banner'] and after_reset['mode'] == 'gem' and not after_reset['map'], after_reset)
+    check(f'{tag} 새 판 → 밴·단계 초기화', after_reset['bans'] == '0/6' and after_reset['step'] == '1', after_reset)
+    ctx.close()
+
+
+def run_inline(browser, tag, width, height, expect):
+    """소형 인라인 검색 — 큰 모달 없이 검색창 아래/위 목록, 항목 탭 = 바로 픽."""
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: check(f'{tag} 페이지 오류 없음', False, e))
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    ensure_mode(page)
+    goto_step(page, 2)
+    page.evaluate("document.querySelector('#floatSearch').focus()")
+    page.keyboard.type('그', delay=35)
+    page.wait_for_timeout(350)
+    info = page.evaluate("""() => { const b = document.querySelector('#floatSearchResults');
+        const r = b.getBoundingClientRect();
+        return { open: !b.hidden, n: b.querySelectorAll('.ih').length, top: Math.round(r.top),
+                 bottom: Math.round(r.bottom), vh: innerHeight, up: b.classList.contains('up'),
+                 modal: document.querySelector('#modalBackdrop').classList.contains('open') }; }""")
+    print(f'  · {tag} 인라인 목록 {info}')
+    check(f'{tag} 인라인 결과가 뜸', info['open'] and 1 <= info['n'] <= 8, info)
+    check(f'{tag} 인라인 검색은 모달을 열지 않음', not info['modal'], info)
+    check(f'{tag} 인라인 목록이 보이는 영역 안', info['top'] >= 0 and info['bottom'] <= info['vh'] + 1, info)
+    if width > 340:
+        page.screenshot(path=str(SHOTS / 'inline_search.png') if width == 390
+                        else str(SHOTS / f'inline-{width}x{height}.png'))
+    ally_before = page.evaluate("document.querySelectorAll('#allySlots .slot-chip.filled').length")
+    pt = page.evaluate("""() => { const e = document.querySelector('#floatSearchResults .ih:not([disabled])');
+        if (!e) return null; const r = e.getBoundingClientRect();
+        return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }""")
+    check(f'{tag} 인라인 항목 있음', pt is not None, pt)
+    if pt:
+        page.touchscreen.tap(pt['x'], pt['y'])
+        page.wait_for_timeout(300)
+        after = page.evaluate("({ally: document.querySelectorAll('#allySlots .slot-chip.filled').length,"
+                             " value: document.querySelector('#floatSearch').value,"
+                             " hidden: document.querySelector('#floatSearchResults').hidden})")
+        check(f'{tag} 항목 탭 → 슬롯에 바로 들어감', after['ally'] == ally_before + 1, after)
+        check(f'{tag} 픽 뒤 검색어·목록 초기화', after['value'] == '' and after['hidden'], after)
+    # 검색 타일 → 모달 대신 검색창 포커스
+    page.evaluate("document.querySelectorAll('#stepTabs button')[1].click()")
+    page.wait_for_timeout(150)
+    page.evaluate("document.querySelector('#enemyMajor .mj-search').click()")
+    page.wait_for_timeout(250)
+    st = page.evaluate("({modal: document.querySelector('#modalBackdrop').classList.contains('open'),"
+                       " active: document.activeElement && document.activeElement.id})")
+    check(f'{tag} 검색 타일 → 모달 대신 검색창', not st['modal'] and st['active'] == 'floatSearch', st)
+    ctx.close()
+
+
 def run_keyboard(browser, width, height, kb_height, tag):
-    """키보드가 올라온 상황(보이는 영역만 줄어듦 / 레이아웃까지 줄어듦)을 모두 재현."""
+    """키보드가 올라온 상황(보이는 영역만 줄어듦)에서 모달이 찌그러지지 않는가."""
     ctx = browser.new_context(viewport={'width': width, 'height': height},
                               is_mobile=True, has_touch=True, device_scale_factor=2)
     page = ctx.new_page()
     page.goto(BASE, wait_until='networkidle')
     wait_ready(page)
-    goto_step(page, 1)
-    page.evaluate("document.querySelector('[data-act=\"add-ban\"]').click()")
+    ensure_mode(page)
+    if page.evaluate("document.body.dataset.layout") != 'desktop':
+        goto_step(page, 1)
+    page.evaluate("document.querySelector('[data-act=\\\"add-ban\\\"]').click()")
     page.wait_for_timeout(250)
 
     card_before = page.evaluate("!!document.querySelector('#recList .rec-card')")
@@ -335,14 +528,13 @@ def run_keyboard(browser, width, height, kb_height, tag):
         "document.activeElement && document.activeElement.id") == 'searchInput',
         page.evaluate("(document.activeElement||{}).id"))
 
-    # ② 입력 중에는 레이아웃(플로팅 모드) 재판정·재렌더 금지
-    node_before = page.evaluate("!!document.querySelector('#brawlerGrid button')")
+    # ② 입력 중에는 레이아웃(플로팅/모바일) 재판정·재렌더 금지
     page.set_viewport_size({'width': 900, 'height': kb_height})
     page.wait_for_timeout(300)
     st2 = page.evaluate(STATE)
     check(f'{tag} 입력 중 창이 커져도 포커스 유지', st2['active'] == 'searchInput', st2['active'])
-    check(f'{tag} 입력 중에는 플로팅 모드로 재판정하지 않음', st2['compact'] == st['compact'],
-          f'{st["compact"]} → {st2["compact"]}')
+    check(f'{tag} 입력 중에는 레이아웃을 다시 판정하지 않음', st2['layout'] == st['layout'],
+          f'{st["layout"]} → {st2["layout"]}')
     page.set_viewport_size({'width': width, 'height': kb_height})
     page.wait_for_timeout(200)
 
@@ -364,7 +556,7 @@ def run_keyboard(browser, width, height, kb_height, tag):
           page.evaluate("document.querySelectorAll('#brawlerGrid button').length"))
     check(f'{tag} 재판정 전 카드가 살아 있었음', card_before)
 
-    # ④ ②와 별개로 작은 높이(플로팅 240px)에서도 목록이 보이는가
+    # ④ 극단적으로 낮은 높이(플로팅 240px)에서도 목록이 보이는가
     page.set_viewport_size({'width': width, 'height': min(kb_height, 240)})
     page.wait_for_timeout(300)
     h = page.evaluate("Math.round(document.querySelector('#brawlerGrid').getBoundingClientRect().height)")
@@ -373,13 +565,15 @@ def run_keyboard(browser, width, height, kb_height, tag):
 
 
 def run_keyboard_sheet(browser, width, height, kb_height, tag):
-    """플로팅 '태그' 시트에서 태그를 칠 때 — 키보드가 올라와도 입력칸과 풀 목록이 보이나."""
+    """'내 풀' 시트에서 태그를 칠 때 — 키보드가 올라와도 입력칸과 풀 목록이 보이나."""
     ctx = browser.new_context(viewport={'width': width, 'height': height},
                               is_mobile=True, has_touch=True, device_scale_factor=2)
     page = ctx.new_page()
     page.goto(BASE, wait_until='networkidle')
     wait_ready(page)
-    page.evaluate("document.querySelector('#fTag').click()")
+    layout = page.evaluate("document.body.dataset.layout")
+    page.evaluate("document.querySelector('#fTag').click()" if layout == 'float'
+                  else "document.querySelector('#btnPool').click()")
     page.wait_for_timeout(250)
     check(f'{tag} 태그 시트 열림', page.evaluate("document.body.classList.contains('pool-sheet')"))
     # 설정이 없으면 대문(히어로)이, 있으면 요약 바가 보인다.
@@ -388,6 +582,8 @@ def run_keyboard_sheet(browser, width, height, kb_height, tag):
         "!document.querySelector('#poolSummary').classList.contains('hidden')"))
     check(f'{tag} 시트: 설정은 자동으로 펼치지 않음', page.evaluate(
         "document.querySelector('#poolPanel').style.display === 'none'"))
+    check(f'{tag} 시트: 닫기 버튼 있음', page.evaluate(
+        "getComputedStyle(document.querySelector('#btnPoolSheetClose')).display") != 'none')
     page.evaluate("document.querySelector('#tagInput').focus()")
     page.wait_for_timeout(120)
     page.set_viewport_size({'width': width, 'height': kb_height})
@@ -413,44 +609,48 @@ def run_keyboard_sheet(browser, width, height, kb_height, tag):
     page.evaluate("const c=document.querySelector('.pool-card'); c.scrollTop = c.scrollHeight")
     page.wait_for_timeout(220)
     g = page.evaluate("(()=>{const b=document.querySelector('#poolGrid').getBoundingClientRect();return [Math.round(b.top),Math.round(b.bottom)];})()")
-    check(f'{tag} 시트: 스크롤하면 11렙 목록이 보임', g[1] <= boxes['vvh'] + 1 and g[0] >= 0, g)
+    check(f'{tag} 시트: 스크롤하면 11렙 목록이 보임',
+          g[1] <= boxes['vvh'] + 1 and g[1] - max(g[0], 0) > 40, g)
     ctx.close()
 
 
 def main():
+    SHOTS.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=not os.environ.get('HEADED'))
-        print('[모바일 360×740]')
-        run_layout(browser, '모바일', 360, 740, True)
-        print('[플로팅 300×460]')
-        run_layout(browser, '플로팅', 300, 460, True)
-        print('[플로팅 280×450]')
-        run_layout(browser, '초압축', 280, 450, True)
-        print('[폰 일반뷰(compact=0)]')
-        run_layout(browser, '폰일반', 360, 740, True, '?compact=0')
-        print('[데스크톱 1080×800]')
-        run_layout(browser, '데스크톱', 1080, 800, False)
+        print('[세 단 — 한 화면에 들어오는가]')
+        run_views(browser, '모바일 360', 360, 740, True, 'mobile', SHOTS / 'mobile-360x740.png')
+        run_views(browser, '모바일 390', 390, 844, True, 'mobile', SHOTS / 'mobile-390x844.png')
+        run_views(browser, '플로팅 280', 280, 450, True, 'float', SHOTS / 'float-280x450.png')
+        run_views(browser, '플로팅 300', 300, 460, True, 'float', SHOTS / 'float-300x460.png')
+        run_views(browser, '데스크톱', 1280, 900, False, 'desktop', SHOTS / 'desktop-1280x900.png')
+        print('[버튼 탭 · 스크롤 튐]')
+        run_layout(browser, '모바일', 360, 740, True, '', 'mobile')
+        run_layout(browser, '플로팅', 300, 460, True, '', 'float')
+        run_layout(browser, '초압축', 280, 450, True, '', 'float')
+        run_layout(browser, '폰일반', 360, 740, True, '?compact=0', 'mobile')
+        run_layout(browser, '데스크톱', 1280, 900, False, '', 'desktop')
+        print('[소형 인라인 검색]')
+        run_inline(browser, '모바일', 390, 844, 'mobile')
+        run_inline(browser, '초압축', 280, 450, 'float')
         print('[키보드]')
         run_keyboard(browser, 360, 740, 340, '모바일')
         run_keyboard(browser, 300, 460, 240, '플로팅')
         run_keyboard_sheet(browser, 360, 740, 340, '모바일')
         run_keyboard_sheet(browser, 300, 460, 240, '플로팅')
         print('[스크롤 — 사용자 입력으로 실제로 굴러가는가]')
-        run_scroll(browser, '일반', 360, 740, '?compact=0')
-        run_scroll(browser, '플로팅', 300, 300)
-        run_scroll(browser, '초압축', 280, 260)
-        run_scroll(browser, '데스크톱', 1080, 800, '', mobile=False)
+        run_scroll(browser, '데스크톱', 1280, 900, '', mobile=False)
         print('[? 버튼 안내]')
-        run_help(browser, '모바일', 360, 740)
+        run_help(browser, '모바일', 390, 844)
         run_help(browser, '초압축', 280, 450)
-        run_help(browser, '데스크톱', 1080, 800, mobile=False)
+        run_help(browser, '데스크톱', 1280, 900, mobile=False)
         browser.close()
 
     print()
     if fails:
         print(f'실패 {len(fails)}건:', ', '.join(fails))
         sys.exit(1)
-    print('ALL PASS — 모바일/플로팅/키보드 레이아웃 회귀 없음')
+    print('ALL PASS — 모바일/플로팅/데스크톱/키보드 레이아웃 회귀 없음')
 
 
 if __name__ == '__main__':

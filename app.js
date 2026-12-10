@@ -21,6 +21,13 @@
 
   const POOL_MIN_POWER = 11;
   const COMPACT_MAX_W = 380;   // 안드로이드 플로팅(팝업) 창 실측 최대 폭
+  // 화면은 세 단으로 나뉜다(2026-12-10).
+  //   float  — 안드로이드 팝업 미니창: 폭 340 이하 또는 높이 580 이하(또는 [플로팅] 직접 켬)
+  //   mobile — 일반 스마트폰 세로 화면: 같은 1·2·3 스텝을 큼직하게 한 화면씩
+  //   desktop— 넓은 화면: 좌(입력) · 우(추천) 2단
+  const FLOAT_MAX_W = 340;
+  const FLOAT_MAX_H = 580;
+  const MOBILE_MAX_W = 900;
 
   let model = null;
 
@@ -49,7 +56,8 @@
     modalTarget: null,
     roleFilter: '전체',
     search: '',
-    // null = 화면 폭을 따름(≤420px 이면 자동 초컴팩트), true/false = 사용자가 직접 켜고 끔
+    // null = 화면을 따름(팝업 창이면 플로팅, 폰이면 모바일, 넓으면 데스크톱)
+    // true = 사용자가 [플로팅] 을 직접 켬, false = [일반뷰] 로 자동 판정에 맡김
     compact: lsCompact(),
     step: 1,
     // 내 픽 번호(1~6). 실제 경쟁전 스네이크 드래프트 순서에서 내 슬롯. null = 수동
@@ -454,6 +462,7 @@
     // 모드 선택기 ↔ 배너(선택된 모드) + 맵 4개 전환
     const picking = !!state.modePicker;
     document.body.dataset.mode = state.mode;                 // 모드별 프라이머리 컬러
+    document.body.dataset.picking = picking ? '1' : '0';     // 모바일: 모드 선택 전엔 밴 카드를 접는다
     const tabs = $('modeTabs'), banner = $('modeBanner'), info = $('mapInfoBar');
     if (tabs) tabs.hidden = !picking;
     if (banner) banner.hidden = picking;
@@ -658,6 +667,9 @@
     });
     const fs = $('floatSearch');
     if (fs) fs.placeholder = state.pickTarget === 'enemy' ? '상대 브롤러 이름 검색' : '아군 브롤러 이름 검색';
+    // 인라인 검색 목록이 열려 있으면 대상(아군/상대)·이미 픽한 브롤러 표시를 같이 갱신한다.
+    const ibox = $('floatSearchResults');
+    if (ibox && !ibox.hidden && fs) renderInlineSearch(fs.value);
   }
 
   // 맵의 픽률×승률 상위 **17종**을 초상화 그리드로 + 18번째 칸은 검색 타일.
@@ -688,7 +700,23 @@
       btn.onclick = () => addMajor(kind, limit, btn.dataset.mj);
     });
     el.querySelectorAll('[data-mj-search]').forEach(btn => {
-      btn.onclick = () => openModal(btn.dataset.mjSearch);
+      btn.onclick = () => {
+        const kind = btn.dataset.mjSearch;
+        // 플로팅·모바일의 아군/상대 검색은 큰 모달(109종 시트)을 띄우지 않고, 이름 입력칸으로
+        // 옮겨 바로 아래 인라인 목록으로 찾는다. 밴은 6칸이라 지금처럼 모달을 쓴다.
+        if (kind !== 'ban' && isStepwise()) {
+          state.pickTarget = kind === 'enemy' ? 'enemy' : 'ally';
+          state.targetOverride = turnKey();
+          renderAll();
+          const inp = $('floatSearch');
+          if (inp) {
+            try { inp.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+            inp.focus();
+          }
+          return;
+        }
+        openModal(kind);
+      };
     });
   }
 
@@ -1036,6 +1064,92 @@
     return false;
   }
 
+  // ── 소형(플로팅·모바일) 인라인 검색 ────────────────────────────────
+  // 예전에는 #floatSearch 에 한 글자만 쳐도 109종 큰 모달이 떴다 — 팝업 창에서는 화면을
+  // 다 덮어 버렸다. 이제는 검색창 바로 아래에 작은 목록(최대 8줄)만 띄우고, 한 번 누르면
+  // 지금 팀(아군/상대) 슬롯에 바로 넣는다. 이미 밴·픽된 브롤러는 디밍하고 누를 수 없게 한다.
+  const INLINE_MAX = 8;
+  function inlineTarget() {
+    const target = state.pickTarget === 'enemy' ? 'enemy' : 'ally';
+    const slots = target === 'enemy' ? state.enemies : state.allies;
+    return { target: target, limit: target === 'enemy' ? 3 : 2, slots: slots };
+  }
+
+  function renderInlineSearch(raw) {
+    const box = $('floatSearchResults');
+    if (!box) return;
+    const q = String(raw == null ? '' : raw);
+    if (!model || !q.trim()) { box.hidden = true; box.innerHTML = ''; return; }
+    const t = inlineTarget();
+    const used = new Set([...state.bans, ...state.allies, ...state.enemies]);
+    const cur = model.mapById[state.mapId];
+    const term = q.trim();
+    const qd = decompose(term);
+    const hits = model.brawlers.filter(b => searchHit(b.id, q)).map(b => {
+      const st = E.mapWrOf(model, b.id, cur.id);
+      const name = String(b.ko || '');
+      const en = String(b.name || '');
+      return {
+        b: b,
+        wr: st ? st.sm : b.wr,
+        used: used.has(b.id),
+        exact: name === term || en.toLowerCase() === term.toLowerCase(),
+        prefix: name.indexOf(term) === 0 || (!!qd && decompose(name).indexOf(qd) === 0),
+        role: b.role || ''
+      };
+    }).sort((a, b) => (a.used - b.used) || (b.exact - a.exact) || (b.prefix - a.prefix) || (b.wr - a.wr));
+
+    const full = t.slots.length >= t.limit;
+    const view = hits.slice(0, INLINE_MAX);
+    box.innerHTML = view.map(h => {
+      const off = h.used || full;
+      const label = h.used ? '이미 픽'
+        : full ? '칸이 다 참'
+          : (t.target === 'enemy' ? '상대 픽' : '아군 픽');
+      return `<button type="button" class="ih ${off ? 'off' : ''}" data-inline-id="${esc(h.b.id)}"` +
+        `${off ? ' disabled aria-disabled="true"' : ''}>` +
+        `${portrait(h.b, 30)}<span class="ih-n">${esc(h.b.ko)}</span>` +
+        `<span class="ih-m">${esc(h.role)} · ${h.wr.toFixed(1)}%</span>` +
+        `<span class="ih-a">${label}</span></button>`;
+    }).join('') + (hits.length ? (hits.length > INLINE_MAX
+      ? `<div class="ih-more">일치 ${hits.length}종 · ${INLINE_MAX}종까지만 보입니다</div>` : '')
+      : `<div class="ih-more">일치하는 브롤러가 없습니다</div>`);
+    box.hidden = false;
+    // 키보드가 올라와도 목록이 보이게 — 남은 보이는 높이에 맞춰 목록만 줄인다.
+    // 검색창이 화면 아래쪽이면(목록이 들어갈 자리가 없으면) 입력칸 **위로** 편다.
+    try {
+      const vv = window.visualViewport;
+      const vh = vv ? vv.height : window.innerHeight;
+      const r = $('floatSearch').getBoundingClientRect();
+      const below = Math.round(vh - r.bottom - 10);
+      const above = Math.round(r.top - (isCompact() ? 4 : 60));
+      const up = below < 200 && above > below;
+      box.classList.toggle('up', up);
+      const avail = up ? above : below;
+      box.style.maxHeight = Math.max(120, Math.min(340, avail)) + 'px';
+    } catch (e) {}
+    box.querySelectorAll('[data-inline-id]').forEach(btn => {
+      btn.onclick = () => addFromInline(btn.dataset.inlineId);
+    });
+  }
+
+  function addFromInline(id) {
+    if (!model || !model.byId[id]) return;
+    const t = inlineTarget();
+    if (t.slots.length >= t.limit || t.slots.indexOf(id) !== -1) return;
+    addMajor(t.target, t.limit, id);
+    clearInlineSearch(true);
+  }
+
+  function clearInlineSearch(keepFocus) {
+    const inp = $('floatSearch'), box = $('floatSearchResults');
+    if (inp) {
+      inp.value = '';
+      try { if (keepFocus) inp.focus(); else inp.blur(); } catch (e) {}
+    }
+    if (box) { box.hidden = true; box.innerHTML = ''; box.style.maxHeight = ''; }
+  }
+
   // ── 태그 → 11렙 풀 ──────────────────────────────────────────────────────
   const NAME_INDEX = {};       // 정규화 이름/공식ID → 브롤러 id (meta 로딩 후 채움)
   function buildNameIndex() {
@@ -1295,12 +1409,26 @@
       : `<span class="slot-nm">${esc(id)}</span>`;
   }
 
-  // ── 플로팅(초컴팩트) ────────────────────────────────────────────────────
-  // 폭 420px 이하면 자동으로 켜지고, 우측 상단 '플로팅' 버튼으로 언제든 직접 켜고 끈다.
-  function autoCompact() {
-    try { return window.matchMedia('(max-width: 420px)').matches; } catch (e) { return false; }
+  // ── 화면 세 단(플로팅 · 모바일 · 데스크톱) ────────────────────────────────
+  // 폭 420px 이하면 무조건 초압축하던 예전 규칙은 폰(360~430px)에서도 280px 용 밀도를
+  // 강제해 답답했다. 이제는 팝업 미니창(≤340 폭 · ≤580 높이)만 플로팅이고, 폰은
+  // 같은 1·2·3 스텝을 큼직하게 보는 '모바일' 이다. 레이아웃은 applyCompact() 가
+  // 다시 그리기 직전에 한 번만 판정해 `layout` 에 남긴다 — 키보드가 올라와 높이가
+  // 잠깐 줄어도 도중에 판정이 바뀌지 않는다.
+  let layout = 'desktop';
+  function computeLayout() {
+    if (state.compact === true) return 'float';
+    const w = window.innerWidth || 0;
+    const h = window.innerHeight || 0;
+    if (w >= 901) return 'desktop';
+    if (state.compact === false) return 'mobile';
+    if (w <= FLOAT_MAX_W || h <= FLOAT_MAX_H) return 'float';
+    return w <= MOBILE_MAX_W ? 'mobile' : 'desktop';
   }
-  function isCompact() { return state.compact === null ? autoCompact() : state.compact; }
+  function isCompact() { return layout === 'float'; }
+  function isMobile() { return layout === 'mobile'; }
+  // 스텝(카드 넘기기)을 쓰는 화면 — 플로팅·모바일 둘 다
+  function isStepwise() { return layout !== 'desktop'; }
 
   // ── 키보드·뷰포트 ───────────────────────────────────────────────────────
   // 소프트웨어 키보드가 올라오면 보이는 영역(visualViewport)만 줄어든다. 그때 layout 을
@@ -1349,13 +1477,18 @@
   function applyCompact(force) {
     if (!force && inputFocused()) { pendingCompact = true; return; }
     pendingCompact = false;
-    const on = isCompact();
+    layout = computeLayout();
+    const on = layout === 'float';
     document.body.classList.toggle('compact', on);
+    document.body.classList.toggle('mobile', layout === 'mobile');
+    document.body.dataset.layout = layout;
     document.body.dataset.step = String(state.step);
     if (!on) document.body.classList.remove('pool-sheet');
     closeHelp();
     const btn = $('btnCompact');
     if (btn) btn.classList.toggle('on', on);
+    const poolBtn = $('btnPool');
+    if (poolBtn) poolBtn.classList.toggle('on', document.body.classList.contains('pool-sheet'));
     renderSteps();
   }
 
@@ -1398,11 +1531,19 @@
   const HELP_MS = 4000;
   let helpTimer = 0;
   function helpRowList() {
+    if (isMobile()) return [
+      { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
+      { sel: ['#stepNav'], key: '1·2·3', title: '맵 → 픽 → 추천', desc: '카드 한 장씩 넘겨 보세요. 단계 탭이나 화살표로 넘깁니다.' },
+      { sel: ['#btnPool'], key: '내 풀', title: '내 11렙 풀 · 태그', desc: '태그·QR로 내 11렙 풀을 불러오거나 직접 고릅니다.' },
+      { sel: ['#btnCompact'], key: '플로팅', title: '작은 팝업 창 전환', desc: '게임 옆에 띄우는 280px 초압축 화면으로 바꿉니다.' },
+      { sel: ['#btnReset'], key: '새 판', title: '새 판 초기화', desc: '밴·픽·픽 번호를 지우고 모드·맵 선택부터 다시 시작합니다.' },
+      { sel: ['#btnHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
+    ];
     if (isCompact()) return [
       { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
       { sel: ['#fPoolMode'], key: '11렙', title: '내 풀 ↔ 전체 109', desc: '추천 후보를 내 11렙만 / 전체 109종 사이에서 바꿉니다.' },
       { sel: ['#fTag'], key: '태그', title: '내 풀 · 계정 새로고침', desc: '태그·QR로 11렙 풀을 불러오고, 새로 산·올린 브롤러는 여기서 새로고침으로 반영합니다.' },
-      { sel: ['#fReset'], key: '새 판', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 1단계로 돌아갑니다.' },
+      { sel: ['#fReset'], key: '새 판', title: '새 판 초기화', desc: '밴·픽을 지우고 모드·맵 선택부터 다시 시작합니다.' },
       { sel: ['#fExit'], key: '일반뷰', title: '플로팅 창 전환', desc: '게임 열에 띄우는 초압축 화면을 끄고 넓은 화면으로 봅니다.' },
       { sel: ['#fHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
     ];
@@ -1410,7 +1551,7 @@
       { sel: ['#slotSeg'], key: '1~6', title: '내 픽 번호 (스네이크)', desc: '선공→후공→후공→선공→선공→후공. 고르면 선공/후공과 넣을 차례가 자동으로 맞춰집니다.' },
       { sel: ['#btnCompact'], key: '플로팅', title: '플로팅 창 전환', desc: '게임 열에 띄우는 280~380px 초압축 화면으로 바꿉니다.' },
       { sel: ['#btnRefreshPool', '#btnLoadTag'], key: '새로고침', title: '계정 새로고침 (브롤러 반영)', desc: '내 태그를 다시 조회해 새로 산·업글한 브롤러를 추천에 바로 반영합니다.' },
-      { sel: ['#btnReset'], key: '새 판', title: '새 판 초기화', desc: '이번 판 밴·픽을 모두 지우고 처음부터 다시 시작합니다.' },
+      { sel: ['#btnReset'], key: '새 판', title: '새 판 초기화', desc: '밴·픽·픽 번호를 지우고 모드·맵 선택 화면부터 다시 시작합니다.' },
       { sel: ['#btnPoolSettings', '#tagInput'], key: '설정', title: '내 풀 · 태그 설정', desc: '태그·QR·이달의 무료 만렙·수동 풀 편집을 엽니다.' },
       { sel: ['#btnHelp'], key: '?', title: '이 안내', desc: '버튼 설명을 다시 띄웁니다.' }
     ];
@@ -1512,10 +1653,27 @@
       const a = t && t.closest ? t.closest('a[href="#"]') : null;
       if (a) e.preventDefault();
     }, true);
+    // 새 판 — 이번 판 입력(밴·픽·번호·차례)을 지우고, 모드·맵도 첫 화면(모드 6개 선택)으로
+    // 되돌린다. 내 11렙 풀·무료 만렙 같은 계정 설정은 새 판과 무관하므로 그대로 둔다.
     const doReset = () => {
       state.bans = []; state.allies = []; state.enemies = [];
+      state.slot = null;
+      state.phase = 'early';
       state.targetOverride = '';
+      state.pickTarget = 'ally';
+      state.step = 1;
+      state.modePicker = true;
+      closeModal();
+      clearInlineSearch(false);
+      localStorage.removeItem(LS.map);
+      localStorage.setItem(LS.phase, state.phase);
+      if (model && model.maps.length) {
+        state.mode = model.maps[0].mode;
+        state.mapId = model.maps[0].id;
+      }
       renderAll();
+      applyCompact(true);
+      if (isStepwise()) { scrollToken++; window.scrollTo(0, 0); }
     };
     $('btnReset').onclick = doReset;
 
@@ -1543,16 +1701,38 @@
     const pClose = $('btnPoolClose');
     if (pClose) pClose.onclick = () => {
       openPoolPanel(false);
-      if (isCompact()) openPoolSheet(false);
+      if (isStepwise()) openPoolSheet(false);
+      const pb = $('btnPool');
+      if (pb) pb.classList.remove('on');
+    };
+    // 시트 전용 닫기 — 대문(히어로) 상태에는 요약 바의 [닫기] 가 없다.
+    const sheetClose = $('btnPoolSheetClose');
+    if (sheetClose) sheetClose.onclick = () => {
+      openPoolPanel(false);
+      openPoolSheet(false);
+      const pb = $('btnPool');
+      if (pb) pb.classList.remove('on');
     };
 
-    // 플로팅 2단계: 이름 검색창에 치면 그 팀의 브롤러 선택 모달을 검색어와 함께 바로 연다.
+    // 플로팅·모바일 2단계: 이름 검색창은 큰 모달 대신 바로 아래 인라인 목록으로 찾는다.
+    // (Enter = 첫 결과, Esc = 닫기. 목록 항목을 누르면 그 팀 슬롯에 들어간다.)
     const fs = $('floatSearch');
-    if (fs) fs.oninput = () => {
-      const v = fs.value.trim();
-      if (!v) return;
-      fs.value = '';
-      openModal(state.pickTarget, v);
+    if (fs) {
+      fs.oninput = () => renderInlineSearch(fs.value);
+      fs.onkeydown = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); clearInlineSearch(false); return; }
+        if (e.key === 'Enter') {
+          const first = document.querySelector('#floatSearchResults .ih:not([disabled])');
+          if (first) { e.preventDefault(); first.click(); }
+        }
+      };
+    }
+    // 상단 [내 풀] — 폰(모바일)에서는 풀 카드를 시트로 올린다. 데스크톱에서는 카드가 늘 보인다.
+    const poolBtn = $('btnPool');
+    if (poolBtn) poolBtn.onclick = () => {
+      const on = !document.body.classList.contains('pool-sheet');
+      openPoolSheet(on);
+      poolBtn.classList.toggle('on', on);
     };
 
     // ── QR 스샷 · 클립보드 붙여넣기 (히어로·설정 시트 둘 다) ──
@@ -1668,13 +1848,15 @@
   bind();
   setupPWA();
   syncViewport();
-  try {
-    const mq = window.matchMedia('(max-width: 420px)');
-    // 창 폭이 바뀌어도 입력 중이면 미룬다(키보드 올라온 상태에서 카드를 다시 깔면 안 된다).
-    const onChange = () => { if (state.compact === null) applyCompact(); };
-    if (mq.addEventListener) mq.addEventListener('change', onChange);
-    else if (mq.addListener) mq.addListener(onChange);
-  } catch (e) {}
+  // 창 크기·회전이 바뀌면 세 단 중 어디인지만 다시 본다(사용자가 [플로팅]·[일반뷰] 로
+  // 직접 고른 뒤에는 그 선택을 존중한다). 입력 중이면 미룬다 — 키보드가 카드를 다시 깔면 안 된다.
+  function syncLayout() {
+    if (state.compact !== null) return;
+    if (inputFocused()) return;
+    if (computeLayout() !== layout) applyCompact(true);
+  }
+  window.addEventListener('resize', syncLayout);
+  window.addEventListener('orientationchange', () => setTimeout(syncLayout, 150));
   // 키보드·주소창·회전으로 보이는 영역이 바뀌면 CSS 변수만 갱신한다.
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncViewport);

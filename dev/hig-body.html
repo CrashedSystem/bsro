@@ -12,6 +12,10 @@
         <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="m8 10.5 4 4 4-4"/><path d="M5 19.5h14"/></svg></span>
         <span class="ico-label">설치</span>
       </button>
+      <button type="button" class="ico-btn btn-pool" id="btnPool" title="내 11렙 풀 · 태그 설정" aria-label="내 풀">
+        <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3"/><circle cx="7.5" cy="16.5" r="3"/><circle cx="16.5" cy="16.5" r="3"/></svg></span>
+        <span class="ico-label">내 풀</span>
+      </button>
       <button type="button" class="ico-btn" id="btnCompact" title="260~380px 플로팅 창용 초압축 레이아웃" aria-label="플로팅 창 전환">
         <span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3.5" width="10" height="17" rx="2.4"/><path d="M10.5 17.5h3"/></svg></span>
         <span class="ico-label">플로팅</span>
@@ -49,6 +53,7 @@
 
   <!-- 0. 내 풀 — 처음 한 번은 크게(태그·QR), 설정 뒤에는 요약만 -->
   <section class="card pool-card">
+    <button type="button" class="pool-sheet-close" id="btnPoolSheetClose" aria-label="내 풀 닫기">닫기</button>
     <!-- 설정 전 -->
     <div class="pool-hero" id="poolHero">
       <div class="hero-eyebrow">내 11렙 풀</div>
@@ -209,6 +214,8 @@
 
           <div class="float-search">
             <input type="text" id="floatSearch" placeholder="이름 검색 (전체 109종)" autocomplete="off" spellcheck="false" aria-label="브롤러 이름 검색">
+            <!-- 검색창 바로 아래 인라인 결과 — 큰 모달 대신 최대 8줄. 한 번 누르면 바로 픽된다. -->
+            <div class="inline-results" id="floatSearchResults" role="listbox" aria-label="검색 결과" hidden></div>
           </div>
         </div>
       </section>
@@ -225,7 +232,7 @@
         <div class="rec-list" id="recList"></div>
         <div class="trio-box" id="trioBox"></div>
         <!-- 기어 각주 — 스파·가젯과 달리 기어는 고를 거리가 거의 없다 -->
-        <div class="gear-note" id="gearNote">기어는 높은 확률로 <b>피해 + 보호막</b> 고정이며, 다른 걸 주장하면 취향 차이라 알빠 아님. 애초에 기어까지 다 사놓을 사람은 없잖아요.</div>
+        <div class="gear-note" id="gearNote">기어는 대부분 <b>피해 + 보호막</b> 조합이 무난하며, 맵이나 취향에 따라 속도·가젯 충전 등으로 조정하시면 됩니다. 모든 기어를 갖추지 않아도 추천에는 영향이 없습니다.</div>
       </section>
     </div><!-- /col-right -->
   </div>

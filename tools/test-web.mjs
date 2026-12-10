@@ -188,6 +188,72 @@ check('플로팅 상태 저장', window.localStorage.getItem('bsro_compact_v2') 
 $('#btnCompact').onclick();
 check('플로팅 모드 꺼짐', !body.classList.contains('compact'));
 
+// ── 소형 인라인 검색 — 큰 모달 없이 검색창 아래 목록 ─────────────────
+$('#btnCompact').onclick();   // 플로팅
+await tick();
+check('플로팅: 검색 입력칸·인라인 컨테이너', !!$('#floatSearch') && !!$('#floatSearchResults'));
+page_set_enemy();             // 상대 팀에 넣기
+await tick();
+const finp = $('#floatSearch');
+const enemyBefore = $('#enemyCount').textContent;
+finp.value = '에드';
+finp.oninput();
+await tick();
+check('인라인 결과가 뜸', $('#floatSearchResults').hidden === false && $$('#floatSearchResults .ih').length >= 1,
+  String($$('#floatSearchResults .ih').length));
+check('인라인 검색은 큰 모달을 열지 않음', !$('#modalBackdrop').classList.contains('open'));
+check('인라인 결과 = 에드거', $$('#floatSearchResults .ih-n').some(e => e.textContent.includes('에드거')),
+  $$('#floatSearchResults .ih-n').map(e => e.textContent).join(','));
+check('인라인 결과에 초상화·역할/승률', !!$('#floatSearchResults .ih img.pt') &&
+  /\d+\.\d+%/.test($('#floatSearchResults .ih .ih-m').textContent), $('#floatSearchResults .ih .ih-m').textContent);
+const hitBtn = $$('#floatSearchResults .ih:not([disabled])')[0];
+const hitName = hitBtn.querySelector('.ih-n').textContent;
+hitBtn.onclick();
+await tick();
+check('인라인 항목 탭 → 상대 슬롯에 추가', $('#enemyCount').textContent !== enemyBefore &&
+  $('#enemySlots').textContent.includes(hitName), $('#enemyCount').textContent + ' ' + hitName);
+check('추가 뒤 검색어·목록이 닫힘', finp.value === '' && $('#floatSearchResults').hidden === true);
+// 이미 픽한 브롤러는 다시 찾으면 디밍/비활성
+finp.value = hitName;
+finp.oninput();
+await tick();
+check('이미 픽한 브롤러는 디밍', $$('#floatSearchResults .ih.off').length === 1 &&
+  $$('#floatSearchResults .ih.off')[0].disabled === true, String($$('#floatSearchResults .ih.off').length));
+finp.value = '';
+finp.oninput();
+await tick();
+check('검색어 비우면 목록 닫힘', $('#floatSearchResults').hidden === true);
+// 검색 타일(아군/상대)은 플로팅에서 모달 대신 검색창으로
+check('검색 타일 클릭 전 모달 닫힘', !$('#modalBackdrop').classList.contains('open'));
+$('#allyMajor .mj-search').onclick();
+await tick();
+check('검색 타일 → 모달 대신 인라인 검색창 포커스', !$('#modalBackdrop').classList.contains('open') &&
+  window.document.activeElement === $('#floatSearch'),
+  String(window.document.activeElement && window.document.activeElement.id));
+// 밴 검색 타일은 지금처럼 모달(109종)
+$('#banMajor .mj-search').onclick();
+await tick();
+check('밴 검색 타일은 모달 유지', $('#modalBackdrop').classList.contains('open'));
+$('#btnCloseModal').onclick();
+await tick();
+check('알파벳 입력도 인라인 결과', (() => { finp.value = 'edg'; finp.oninput(); return !$('#floatSearchResults').hidden &&
+  $$('#floatSearchResults .ih-n').some(e => e.textContent.includes('에드거')); })(),
+  $$('#floatSearchResults .ih-n').map(e => e.textContent).join(','));
+finp.value = '그리';
+finp.oninput();
+await tick();
+finp.onkeydown({ key: 'Enter', preventDefault() {} });
+await tick();
+check('Enter → 첫 결과가 픽된다', $('#allyCount').textContent === '1/2' && finp.value === '',
+  $('#allyCount').textContent);
+if (window.document.activeElement && window.document.activeElement.blur) window.document.activeElement.blur();
+await tick();
+$('#btnCompact').onclick();
+await tick();
+check('인라인 검색 뒤 플로팅 끔', !body.classList.contains('compact'), String(body.classList.contains('compact')));
+$('#btnReset').onclick();
+await tick();
+
 // ── PWA ─────────────────────────────────────────────────────────────────
 check('manifest 링크(상대 경로)', [...window.document.querySelectorAll('link')]
   .some(l => l.rel === 'manifest' && l.getAttribute('href') === 'manifest.webmanifest'));
@@ -216,6 +282,33 @@ $('#btnCloseModal').onclick();
 $('#btnReset').onclick();
 await tick();
 check('초기화 → 밴/상대 0', $('#banCount').textContent === '0/6' && $('#enemyCount').textContent === '0/3');
+
+// ── 새 판 = 모드·맵까지 초기 상태로 ──────────────────────────────────
+// (사용자 지시: 밴·픽·슬롯·차례뿐 아니라 모드·맵 선택도 초기 화면으로)
+$$('#modeTabs button')[3].onclick();   // 브롤 볼
+await tick();
+$$('#mapGrid button')[1].onclick();    // 그 모드의 두 번째 맵
+await tick();
+check('모드·맵을 골라 둔 상태', body.dataset.mode === 'ball' && !!window.localStorage.getItem('bsro_map_v2'),
+  body.dataset.mode + ' / ' + window.localStorage.getItem('bsro_map_v2'));
+$('#banMajor [data-mj]').onclick();
+await tick();
+$$('#slotSeg button')[3].onclick();
+await tick();
+check('초기화 전 밴·픽번호 있음', $('#banCount').textContent === '1/6' &&
+  $$('#slotSeg button').some(b => b.classList.contains('active')));
+$('#btnReset').onclick();
+await tick();
+check('새 판 → 모드 6개 선택 화면 복귀', !$('#modeTabs').hidden && $('#modeBanner').hidden);
+check('새 판 → 모드 기본(젬 그랩)', body.dataset.mode === 'gem', body.dataset.mode);
+check('새 판 → 맵 기억도 지움', !window.localStorage.getItem('bsro_map_v2'));
+check('새 판 → 밴·픽·픽번호 모두 초기화', $('#banCount').textContent === '0/6' &&
+  $('#allyCount').textContent === '0/2' && $('#enemyCount').textContent === '0/3' &&
+  !$$('#slotSeg button').some(b => b.classList.contains('active')), $('#banCount').textContent);
+check('새 판 → 1단계로', body.dataset.step === '1', body.dataset.step);
+check('새 판 → 차례도 처음(아군 1번째)', /아군 1번째/.test($('#turnLine').textContent), $('#turnLine').textContent);
+$$('#modeTabs button')[0].onclick();   // 젬 그랩으로 다시 골라 둔다
+await tick();
 
 // ── 플로팅 카드 스텝(◀ / ▶) ──────────────────────────────────────────────
 $$('#poolSeg button')[0].onclick();   // 전체 109종으로 돌려 추천 3종 기준으로
@@ -576,7 +669,9 @@ await tick();
 check('카드 제목에 "기어 자유" 없음', $$('.ps-title').every(e => !/기어/.test(e.textContent)),
   $$('.ps-title')[0] && $$('.ps-title')[0].textContent);
 check('추천 영역 맨 아래 기어 각주(피해+보호막)', /피해 \+ 보호막/.test($('#gearNote').textContent) &&
-  /알빠 아님/.test($('#gearNote').textContent), $('#gearNote').textContent.slice(0, 40));
+  /조정하시면 됩니다/.test($('#gearNote').textContent) && !/알빠/.test($('#gearNote').textContent),
+  $('#gearNote').textContent.slice(0, 40));
+check('기어 각주에 비속어 없음', !/알빠/.test(html) && !/알빠/.test(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')));
 
 // 6) 내 픽 번호 기대치가 맞으면 추천 화면으로 자동 전환
 //    (jsdom 은 레이아웃이 없어 플로팅 모드를 직접 켜서 확인한다)

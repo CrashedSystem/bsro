@@ -114,6 +114,151 @@ def swipe(page, x, y0, y1, steps=12):
     cdp.detach()
 
 
+def run_tips(browser, tag, width, height):
+    """추천 카드 펼치기 — 잘린 플레이스타일 전체 보기 · 2·3순위 근거+팁 · 1번 픽 즉시 추천.
+
+    기본은 접힘(2·3순위 한 줄 · 1순위 2~3줄 클램프)이라 한 화면 0스크롤은 그대로이고,
+    사용자가 탭한 카드만 근거·전체 설명이 열린다. 밴됨은 펼침과 겹치지 않는다.
+    """
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: check(f'{tag} 페이지 오류 없음', False, e))
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    ensure_mode(page)
+
+    # 1번 픽 — 내가 선픽 1번이라 기대 픽이 0·0 이다. 번호를 고르면 바로 추천으로.
+    goto_step(page, 2)
+    tap_at(page, '#slotSeg button[data-slot="1"]', True)
+    page.wait_for_timeout(300)
+    step = page.evaluate("document.body.dataset.step")
+    check(f'{tag} 1번 픽 선택 → 바로 3 · 추천', step == '3', step)
+    tap_at(page, '#stepTabs button[data-step="2"]', True)
+    page.wait_for_timeout(220)
+    check(f'{tag} 1번 픽 뒤에도 2 · 픽 으로 돌아옴', page.evaluate("document.body.dataset.step") == '2')
+
+    goto_step(page, 3)
+    page.evaluate('window.scrollTo(0, 0)')
+    page.wait_for_timeout(200)
+
+    TOP1 = """() => {
+        const card = document.querySelector('#recList .rec-card.top1');
+        const box = card.querySelector('.playstyle-box');
+        const txt = card.querySelector('.ps-text');
+        const more = card.querySelector('[data-rec-more]');
+        const cs = getComputedStyle(txt);
+        return { open: card.classList.contains('open'), clipped: box.classList.contains('clipped'),
+                 clamp: cs.webkitLineClamp || 'none', sh: txt.scrollHeight, ch: txt.clientHeight,
+                 aria: more.getAttribute('aria-expanded'),
+                 moreShown: getComputedStyle(more).display !== 'none',
+                 docH: document.documentElement.scrollHeight, vh: innerHeight };
+    }"""
+    a = page.evaluate(TOP1)
+    check(f'{tag} 1순위 팁은 기본이 잘린 상태 + 펼침 화살표',
+          a['clipped'] and a['clamp'] not in ('none', '') and a['sh'] > a['ch'] + 1
+          and a['moreShown'] and a['aria'] == 'false', a)
+    check(f'{tag} 접힌 기본 화면은 여전히 한 화면', a['docH'] <= a['vh'] + 1, f'docH {a["docH"]} / vh {a["vh"]}')
+    tap_at(page, '#recList .rec-card.top1 .playstyle-box', True)
+    page.wait_for_timeout(300)
+    b = page.evaluate(TOP1)
+    check(f'{tag} 1순위 팁 탭 → 펼침(전체 문장)',
+          b['open'] and b['clamp'] in ('none', '') and b['sh'] <= b['ch'] + 1 and b['aria'] == 'true', b)
+    check(f'{tag} 펼치면 설명만큼 길어진다', b['docH'] > a['docH'], f'{a["docH"]} → {b["docH"]}')
+    tap_at(page, '#recList .rec-card.top1 .playstyle-box', True)
+    page.wait_for_timeout(300)
+    c = page.evaluate(TOP1)
+    check(f'{tag} 1순위 팁 다시 탭 → 접힘',
+          not c['open'] and c['clamp'] not in ('none', '') and c['aria'] == 'false' and c['docH'] <= a['docH'] + 1, c)
+
+    # 2·3순위 — 기본은 한 줄, 카드를 탭하면 근거(✓) + 플레이스타일 전체가 열린다.
+    CARD2 = """() => {
+        const card = document.querySelectorAll('#recList .rec-card')[1];
+        const box = card.querySelector('.playstyle-box');
+        const txt = card.querySelector('.ps-text');
+        const pill = card.querySelector('.rec-meta .reason-pill');
+        return { open: card.classList.contains('open'),
+                 boxShown: box ? getComputedStyle(box).display !== 'none' : false,
+                 pillShown: pill ? getComputedStyle(pill).display !== 'none' : false,
+                 clamp: getComputedStyle(txt).webkitLineClamp || 'none',
+                 sh: txt.scrollHeight, ch: txt.clientHeight,
+                 aria: card.querySelector('[data-rec-more]').getAttribute('aria-expanded') };
+    }"""
+    d = page.evaluate(CARD2)
+    check(f'{tag} 2순위는 기본이 접힘(근거·팁 숨김)',
+          not d['open'] and not d['boxShown'] and not d['pillShown'] and d['aria'] == 'false', d)
+    tap_at(page, '#recList .rec-card:nth-child(2)', True)
+    page.wait_for_timeout(300)
+    e = page.evaluate(CARD2)
+    check(f'{tag} 2순위 카드 탭 → 근거 + 플레이스타일 펼침',
+          e['open'] and e['boxShown'] and e['pillShown'] and e['clamp'] in ('none', '')
+          and e['sh'] <= e['ch'] + 1 and e['aria'] == 'true', e)
+    tap_at(page, '#recList .rec-card:nth-child(2)', True)
+    page.wait_for_timeout(300)
+    f2 = page.evaluate(CARD2)
+    check(f'{tag} 2순위 카드 다시 탭 → 접힘',
+          not f2['open'] and not f2['boxShown'] and f2['aria'] == 'false', f2)
+
+    # 밴됨은 카드 펼침을 건드리지 않는다 — 밴만 처리된다.
+    bans0 = page.evaluate("document.querySelector('#banCount').textContent")
+    if tap_at(page, '#recList .rec-card:not(.top1) [data-rec-ban]', True):
+        page.wait_for_timeout(320)
+        bans1 = page.evaluate("document.querySelector('#banCount').textContent")
+        opened = page.evaluate("document.querySelectorAll('#recList .rec-card.open').length")
+        check(f'{tag} 밴됨 탭은 카드를 펼치지 않음', opened == 0, opened)
+        check(f'{tag} 밴됨 탭은 밴만 처리', bans1 != bans0, f'{bans0} → {bans1}')
+    ctx.close()
+
+
+COLOR = """(sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const parse = (s) => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+  const lin = (c) => { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const L = (rgb) => 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+  const bg = parse(cs.backgroundColor), fg = parse(cs.color);
+  if (bg.length < 3 || fg.length < 3) return null;
+  const l1 = L(bg), l2 = L(fg);
+  return { bg: cs.backgroundColor, fg: cs.color,
+           ratio: Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100,
+           chroma: Math.max(...bg) - Math.min(...bg), rgb: bg };
+}"""
+
+
+def run_active_colors(browser, tag, width, height):
+    """활성 세그먼트는 회색이 아니라 유채색으로 채운다 — 고른 것이 한눈에 보여야 한다.
+
+    "편해보이려고 투명 계열로 표시했는데 이런 건 유채색으로 내가 뭘 눌렀는지
+    직관적으로 알 필요가 있습니다."
+    """
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    ensure_mode(page)
+    goto_step(page, 2)
+    if not page.evaluate("!!document.querySelector('#pickTargetSeg button[data-target=\"ally\"].active')"):
+        tap_at(page, '#pickTargetSeg button[data-target="ally"]', True)
+        page.wait_for_timeout(200)
+    step = page.evaluate(COLOR, '#stepTabs button.active')
+    ally = page.evaluate(COLOR, '#pickTargetSeg button[data-target="ally"].active')
+    check(f'{tag} 활성 단계 탭 = 유채색 채움', step and step['chroma'] >= 40 and step['ratio'] >= 4.5, step)
+    check(f'{tag} 아군 넣기 활성 = 파란 채움', ally and ally['chroma'] >= 40 and ally['ratio'] >= 4.5
+          and ally['rgb'][2] > ally['rgb'][0], ally)
+    tap_at(page, '#pickTargetSeg button[data-target="enemy"]', True)
+    page.wait_for_timeout(250)
+    enemy = page.evaluate(COLOR, '#pickTargetSeg button[data-target="enemy"].active')
+    check(f'{tag} 상대 넣기 활성 = 붉은 채움(아군과 구분)',
+          enemy and enemy['chroma'] >= 40 and enemy['ratio'] >= 4.5 and enemy['rgb'][0] > enemy['rgb'][2], enemy)
+    tap_at(page, '#slotSeg button[data-slot="3"]', True)
+    page.wait_for_timeout(250)
+    num = page.evaluate(COLOR, '#slotSeg button.active')
+    check(f'{tag} 활성 픽 번호 = 유채색 채움', num and num['chroma'] >= 40 and num['ratio'] >= 4.5, num)
+    ctx.close()
+
+
 def run_scroll(browser, tag, width, height, query='', mobile=True):
     """사용자 입력(휠 · 터치 드래그)으로 스크롤이 실제로 먹는지 — 1·2·3단계 전부.
 
@@ -641,6 +786,13 @@ def main():
         run_keyboard_sheet(browser, 300, 460, 240, '플로팅')
         print('[스크롤 — 사용자 입력으로 실제로 굴러가는가]')
         run_scroll(browser, '데스크톱', 1280, 900, '', mobile=False)
+        print('[추천 카드 펼치기 · 1번 픽 즉시 추천]')
+        run_tips(browser, '모바일 390', 390, 844)
+        run_tips(browser, '플로팅 300', 300, 460)
+        run_tips(browser, '플로팅 280', 280, 450)
+        print('[활성 세그먼트 색]')
+        run_active_colors(browser, '모바일 390', 390, 844)
+        run_active_colors(browser, '플로팅 300', 300, 460)
         print('[? 버튼 안내]')
         run_help(browser, '모바일', 390, 844)
         run_help(browser, '초압축', 280, 450)

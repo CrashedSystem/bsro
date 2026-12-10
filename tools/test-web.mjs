@@ -106,8 +106,17 @@ check('기본은 전체 109종(미로그인)', $$('#poolSeg button')[0].classLis
   /전체 109종/.test($('#poolBadge').textContent) && /전체 만렙/.test($('#poolLine').textContent),
   $('#poolBadge').textContent);
 check('개인 태그 흔적 없음(localStorage 기본값)', !/\b[0289PYLQGRJCUV]{8,12}\b/.test(JSON.stringify(window.localStorage)));
-check('api 기본 주소 = GitHub Pages → 공개 파이 주소',
-  /indev\.asuscomm\.com\/bsro-api/.test($('#poolStatus').textContent), $('#poolStatus').textContent.slice(0, 80));
+// 서버(프록시) 주소는 기본 화면에 드러내지 않는다 — 접이식 고급 설정 안에서만 확인한다.
+check('기본 화면 안내문에 프록시 주소 없음',
+  !/asuscomm|https?:\/\//.test($('#poolStatus').textContent + $('#poolStatus2').textContent),
+  $('#poolStatus').textContent.slice(0, 80));
+check('대문 안내는 "태그나 QR 스샷 → 11레벨" 한 줄',
+  /QR 스샷/.test($('#poolHero .hero-sub').textContent) && /11레벨/.test($('#poolHero .hero-sub').textContent),
+  $('#poolHero .hero-sub').textContent.slice(0, 60));
+check('API 주소는 접이식(고급 설정) 안에만 — 기본은 접힘',
+  !!$('#apiAdvHero') && !!$('#apiAdvPanel') && $('#apiAdvPanel').open === false &&
+  /indev\.asuscomm\.com\/bsro-api/.test($('#apiBaseNow2').textContent),
+  $('#apiBaseNow2') && $('#apiBaseNow2').textContent);
 
 // ── 밴 TOP 3 ────────────────────────────────────────────────────────────
 const banRows = $$('#banBox .ban-row');
@@ -610,7 +619,7 @@ check('두 번째 스파/가젯이면 2로 표기',
 // 추천 카드의 팁은 ① 지금 맵 이름으로 시작하고 ② 타 모드 낱말이 없고
 // ③ 맵을 바꾸면 문장이 바뀌어야 한다.
 const engineMod = window.BrawlEngine;
-const tipOf = (card) => { const box = card.querySelector('.playstyle-box'); return box ? box.lastElementChild.textContent : ''; };
+const tipOf = (card) => { const box = card.querySelector('.playstyle-box'); return box ? box.querySelector('.ps-text').textContent : ''; };
 const tipBody = (t) => t.split(' — ').slice(1).join(' — ');   // 머리말(모드·맵 이름) 제외
 const gemMapKo = $('#mapGrid button.active .map-name').textContent;
 const gemTips = $$('#recList .rec-card').map(tipOf);
@@ -688,6 +697,69 @@ await tick();
 check('기대치를 다 찾으면 추천으로 자동 전환', body.dataset.step === '3', body.dataset.step);
 if (body.classList.contains('compact')) { $('#btnCompact').onclick(); await tick(); }
 $('#btnReset').onclick();
+await tick();
+
+// ── 1번 픽 = 선픽 1번 → 바로 추천 · 추천 카드 펼치기(플로팅·모바일) ────────
+// "1번 픽을 고르면 바로 선픽을 박아야 하는데 바로 추천으로 넘겨."
+// "1순위 설명이 …로 잘려서 못 읽는다. 2·3순위는 근거도 팁도 아예 안 보인다."
+if (!body.classList.contains('compact')) { $('#btnCompact').onclick(); await tick(); }
+$$('#modeTabs button')[0].onclick();      // (새 판 뒤) 모드 다시 고르기
+await tick();
+$$('#stepTabs button')[1].onclick();      // 2 · 픽
+await tick();
+check('픽 번호를 안 고르면 자동 전환 없음', body.dataset.step === '2', body.dataset.step);
+$('#slotSeg button[data-slot="1"]').onclick();
+await tick();
+check('1번 픽 선택 → 바로 3 · 추천', body.dataset.step === '3' &&
+  $$('#stepTabs button')[2].classList.contains('active'), body.dataset.step);
+$$('#stepTabs button')[1].onclick();      // 사용자는 2 · 픽 으로 돌아올 수 있다
+await tick();
+check('1번 픽 뒤에도 2 · 픽 으로 돌아옴', body.dataset.step === '2', body.dataset.step);
+$('#slotSeg button[data-slot="3"]').onclick();
+await tick();
+check('3번 픽(기대 아군1·상대1)은 픽 입력 전이라 자동 전환 없음', body.dataset.step === '2', body.dataset.step);
+
+// 추천 카드 펼치기 — 1순위는 잘린 팁 박스, 2·3순위는 카드 자체를 탭
+$$('#stepTabs button')[2].onclick();
+await tick();
+const ariaOf = (card) => card.querySelector('[data-rec-more]').getAttribute('aria-expanded');
+const card1 = $('#recList .rec-card.top1');
+check('1순위 팁에 펼침 버튼(접힘 상태)', !!card1.querySelector('.playstyle-box [data-rec-more]') &&
+  ariaOf(card1) === 'false', ariaOf(card1));
+check('1순위 팁 전체 문장이 DOM 에 있음', card1.querySelector('.ps-text').textContent.length > 60,
+  String(card1.querySelector('.ps-text').textContent.length));
+card1.querySelector('.playstyle-box').click();
+await tick();
+check('1순위 팁 탭 → 펼침', card1.classList.contains('open') && ariaOf(card1) === 'true',
+  `${card1.classList.contains('open')} ${ariaOf(card1)}`);
+card1.querySelector('.playstyle-box').click();
+await tick();
+check('1순위 팁 다시 탭 → 접힘', !card1.classList.contains('open') && ariaOf(card1) === 'false',
+  `${card1.classList.contains('open')} ${ariaOf(card1)}`);
+const card2 = $$('#recList .rec-card')[1];
+check('2순위 카드도 펼침 버튼 + 기본은 접힘', !!card2.querySelector('[data-rec-more]') &&
+  !card2.classList.contains('open'));
+card2.click();
+await tick();
+check('2순위 카드 탭 → 근거 + 플레이스타일 펼침', card2.classList.contains('open') && ariaOf(card2) === 'true' &&
+  card2.querySelectorAll('.rec-meta .reason-pill').length >= 1 &&
+  / — /.test(card2.querySelector('.ps-text').textContent), ariaOf(card2));
+card2.click();
+await tick();
+check('2순위 카드 다시 탭 → 접힘', !card2.classList.contains('open') && ariaOf(card2) === 'false');
+// 밴됨은 카드 펼침을 건드리지 않는다(stopPropagation) — 밴만 처리된다.
+const bansBefore = $('#banCount').textContent;
+$$('#recList .rec-card')[1].querySelector('[data-rec-ban]')
+  .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+await tick();
+check('밴됨 탭은 카드를 펼치지 않음', $$('#recList .rec-card.open').length === 0,
+  String($$('#recList .rec-card.open').length));
+check('밴됨 탭은 밴만 처리', $('#banCount').textContent !== bansBefore,
+  `${bansBefore} → ${$('#banCount').textContent}`);
+if (body.classList.contains('compact')) { $('#btnCompact').onclick(); await tick(); }
+$('#btnReset').onclick();
+await tick();
+$$('#modeTabs button')[0].onclick();
 await tick();
 
 // ── 입력 중 재렌더·모드 전환 잠금(키보드 보호) ──────────────────────────

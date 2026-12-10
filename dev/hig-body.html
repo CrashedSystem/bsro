@@ -72,6 +72,14 @@
       </div>
       <div class="pool-status" id="qrStatus"></div>
       <div class="pool-status" id="poolStatus"></div>
+      <!-- 서버 주소는 일반 사용자에게 필요 없다 — 접어 두고, 필요한 사람만 연다 -->
+      <details class="adv" id="apiAdvHero">
+        <summary>고급 설정 · API 서버</summary>
+        <div class="adv-body">
+          <p class="adv-note">태그 조회에 쓰는 주소입니다 — 지금: <code id="apiBaseNow">기본값</code>.
+            보통은 그대로 두세요. 직접 운영하는 서버가 있을 때만 <b>내 풀 → 설정</b>에서 바꿉니다.</p>
+        </div>
+      </details>
       <p class="qr-faq"><b>스샷 올리면 친구창 털리나요?</b> 아니요. QR 판독은 <b>100% 내 폰 브라우저 안에서만</b>
         처리되고 <code>token</code>·스샷은 서버로 안 나갑니다. 공개된 <code>tag</code> 값만 떼서 11레벨 풀을 조회할 뿐입니다.</p>
     </div>
@@ -102,10 +110,18 @@
         <label class="field">플레이어 태그 (# 없이)
           <input type="text" id="tagInput2" placeholder="예: 2AB3CD4EF" autocomplete="off" spellcheck="false" inputmode="latin">
         </label>
-        <label class="field">API 주소 (비워 두면 기본값)
-          <input type="text" id="apiBaseInput" placeholder="https://indev.asuscomm.com/bsro-api" autocomplete="off" spellcheck="false">
-        </label>
       </div>
+      <!-- 서버 주소는 접어 둔다 — 태그·QR만 쓰는 사람에게는 보일 이유가 없다 -->
+      <details class="adv" id="apiAdvPanel">
+        <summary>고급 설정 · API 서버</summary>
+        <div class="adv-body">
+          <label class="field">API 주소 (비워 두면 기본값)
+            <input type="text" id="apiBaseInput" placeholder="비워 두면 기본 주소" autocomplete="off" spellcheck="false">
+          </label>
+          <p class="adv-note">지금 쓰는 주소: <code id="apiBaseNow2">기본값</code> — 태그 조회는 이 주소의
+            <code>/v1/players/#TAG</code> 로 갑니다. API 가 막혀도 아래 목록에서 직접 체크하면 그대로 동작합니다.</p>
+        </div>
+      </details>
       <div class="qr-actions">
         <label class="btn-reset qr-btn" title="브롤스타즈 '내 QR 코드' 스크린샷으로 태그 자동 입력">QR 스샷
           <input type="file" id="qrFile2" accept="image/*" hidden>

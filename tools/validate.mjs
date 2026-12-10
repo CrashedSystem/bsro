@@ -253,6 +253,13 @@ ok(/class="ico-btn/.test(html) && /\.ico-btn \{/.test(html), '상단 유틸이 �
 // 내 풀: 설정 전 대문 · 설정 뒤 요약(새로고침) · 설정은 접힘
 ok(/id="poolHero"/.test(html) && /id="poolSummary"/.test(html) && /id="btnRefreshPool"/.test(html),
   '내 풀 대문/요약(새로고침) 구조 없음');
+// 서버(프록시) 주소는 기본 화면에 노출하지 않는다 — 접이식 고급 설정 안에만 둔다.
+ok(/<details class="adv"[^>]*id="apiAdvHero"/.test(html) && /<details class="adv"[^>]*id="apiAdvPanel"/.test(html),
+  'API 서버 주소가 접이식(고급 설정) 안에 없음');
+ok(/id="apiBaseInput"/.test(html) && !/id="apiBaseInput"[^>]*placeholder="https?:/.test(html),
+  'API 주소 입력칸 placeholder 에 주소가 그대로 보임');
+ok(!/pool-status[^>]*>[^<]*https?:\/\//.test(html), '기본 안내문에 API 주소가 그대로 보임');
+ok(/<p class="adv-note">태그 조회에 쓰는 주소/.test(html), '고급 설정 안내문 없음');
 ok(/class="pool-panel" id="poolPanel" style="display:none;"/.test(html),
   '설정(풀 편집·무료 만렙)이 기본으로 펼쳐져 있음');
 ok(/function poolConfigured/.test(app) && /state\.heroDismissed/.test(app) && /LS\.hero/.test(app),

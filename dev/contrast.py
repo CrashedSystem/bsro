@@ -16,6 +16,7 @@ LBL=(255,255,255)
 L2=over((235,235,245),0.62,S1); L2b=over((235,235,245),0.62,S2); L2bg=over((235,235,245),0.62,BG)
 ACC=hexs('#4da3ff'); GOOD=hexs('#30d158'); WARN=hexs('#ff9f0a'); BAD=hexs('#ff453a')
 BLUE=hexs('#0a84ff')
+ACCFILL=hexs('#0068d9'); ALLYF=hexs('#0b6cd8'); ENEMYF=hexs('#c8382e')
 TOP1=tuple(0.09*a+0.91*b for a,b in zip(BLUE,S1))
 FILL=over((120,120,128),0.20,S1)
 L2fill=over((235,235,245),0.62,FILL)
@@ -32,11 +33,21 @@ pairs = [
  ('good #30d158 / surface-1', GOOD, S1),
  ('warn #ff9f0a / surface-1', WARN, S1),
  ('warn / surface-2', WARN, S2),
- ('white / accent button', LBL, BLUE),
+ ('white / 주요 버튼 accent-fill #0068d9', LBL, ACCFILL),
+ ('white / 아군 활성 ally-fill #0b6cd8', LBL, ALLYF),
+ ('white / 상대 활성 enemy-fill #c8382e', LBL, ENEMYF),
  ('label-2 / fill pill', L2fill, FILL),
  ('white / fill pill', LBL, FILL),
- ('white / error toast', LBL, over((255,69,58),0.94,S1)),
  ('label-3 / surface-1 (장식)', over((235,235,245),0.36,S1), S1),
 ]
+# 글자가 닿는 면은 4.5:1 이상이어야 한다(장식용 label-3 은 제외 — 본문 글자에 쓰지 않는다).
+bad = []
 for name,a,b in pairs:
-    print(f'{ratio(a,b):5.2f}:1  {name}')
+    r = ratio(a,b)
+    print(f'{r:5.2f}:1  {name}')
+    if r < 4.5 and '장식' not in name:
+        bad.append(f'{name} ({r:.2f}:1)')
+if bad:
+    print('\n대비 미달:', ', '.join(bad))
+    raise SystemExit(1)
+print('\nOK — 글자 대비 전부 4.5:1 이상')

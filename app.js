@@ -74,7 +74,10 @@
     // 대문(히어로)를 보여 줬는지 — 처음 한 번만 크게 보여 준다
     heroDismissed: localStorage.getItem(LS.hero) === '1',
     // 모달 검색창 포커스 여부(포커스 중에는 메이저 메타 그리드를 접어 검색 결과를 위로 올린다)
-    searchFocus: false
+    searchFocus: false,
+    // 추천 카드 펼침 — 1순위는 잘린 플레이스타일 팁, 2·3순위는 근거+팁을 탭해서 연다.
+    // 브롤러 ID 로 기억해 밴·픽 때문에 다시 그려도 펼친 카드는 그대로 둔다.
+    recOpen: {}
   };
 
   function lsCompact() {
@@ -322,13 +325,16 @@
     document.getElementById('poolLine').innerHTML = line;
 
     $('apiBaseInput').value = state.apiBase;
+    // 서버 주소는 접어 둔 고급 설정 안에서만 보여 준다(기본 화면에는 노출하지 않는다).
+    const baseNow = state.apiBase || defaultApiBase();
+    [$('apiBaseNow'), $('apiBaseNow2')].forEach(el => { if (el) el.textContent = baseNow; });
     // 태그 입력칸은 두 곳(대문 히어로·설정 시트)에 있다 — 같은 값을 보여 준다.
     tagInputs().forEach(inp => { if (document.activeElement !== inp) inp.value = state.tag; });
     const st = $('poolStatus');
     st.className = 'pool-status ' + (state.tagStatusKind || '');
-    st.textContent = state.tagStatus ||
-      `태그를 넣으면 ${defaultApiBase()}/v1/players/%23TAG 에서 내 브롤러를 받아 파워 11만 남깁니다. ` +
-      `API 가 막혀도 아래 목록에서 직접 체크하면 그대로 동작합니다.`;
+    // 서버 주소는 여기 쓰지 않는다 — 접어 둔 고급 설정 안에서만 보인다.
+    // 대문(.hero-sub)이 이미 "태그나 QR 스샷이면 11레벨만"을 한 줄로 말하므로 기본값은 비운다.
+    st.textContent = state.tagStatus || '';
     const st2 = $('poolStatus2');
     if (st2) {
       st2.className = st.className;
@@ -544,6 +550,7 @@
           localStorage.setItem(LS.phase, state.phase);
         }
         renderAll();
+        autoAdvanceOnSlot();
       };
     });
     const hint = $('slotHint');
@@ -747,6 +754,17 @@
     else if (state.step === 1) goStep(3);   // 밴만 하고 픽을 바로 넣은 경우
   }
 
+  // 내 픽 번호를 박는 순간 — 그 번호가 기대하는 아군/상대 인원이 이미 찾았으면 바로 추천으로.
+  // 1번은 내가 선픽 1번이라 앞선 픽이 없다(기대 0·0) — 번호만 박으면 바로 추천이 맞다.
+  // (모바일·플로팅 어느 쪽이든 같은 규칙 — 대신 사용자는 언제든 '2 · 픽' 으로 돌아올 수 있다)
+  function autoAdvanceOnSlot() {
+    if (!isStepwise() || inputFocused()) return;
+    const d = state.slot ? DRAFT[state.slot] : null;
+    if (!d) return;
+    if (state.allies.length !== d.allies || state.enemies.length !== d.enemies) return;
+    if (state.step !== 3) goStep(3);
+  }
+
   const PHASE_LABEL = { early: '선픽 1~2픽 기준', mid: '일반 3~4픽 기준', late: '막픽 5~6픽 기준' };
 
   function renderRecommendations() {
@@ -813,8 +831,17 @@
         ? `<div class="underdog">어거지 추천 (맵 승률 ${effWr.toFixed(1)}%)` +
           `<span class="underdog-sub">${mine ? '내 11렙 풀 안에서 어쩔 수 없이 고른 차선책' : '이 맵 실측 50% 미만 — 데이터가 밀지 않는다'}</span></div>`
         : '';
+      // 플레이스타일 팁은 모바일·플로팅에서 2~3줄로 잘린다 — 박스를 탭하면 전체 설명,
+      // 다시 탭하면 접힌다. 2·3순위는 기본이 한 줄(근거·팁 접힘)이고 카드를 탭하면
+      // 1순위처럼 근거와 플레이스타일이 열린다(한 화면 0스크롤은 접힌 상태 그대로).
+      const open = !!state.recOpen[item.id];
+      const psId = `ps-${idx}`;
+      const moreLabel = open ? '접기' : (idx === 0 ? '플레이스타일 전체 보기' : '근거·플레이스타일 펼치기');
+      const moreBtn = `<button type="button" class="rec-more${open ? ' up' : ''}" data-rec-more="${esc(item.id)}"` +
+        ` aria-expanded="${open ? 'true' : 'false'}" aria-controls="${psId}" aria-label="${moreLabel}" title="${moreLabel}">` +
+        `${icon('chevron', 15)}</button>`;
       return `
-        <article class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
+        <article class="rec-card ${idx === 0 ? 'top1' : ''} ${under ? 'under' : ''}${open ? ' open' : ''}" data-rec-id="${esc(item.id)}" data-rec-wr="${effWr.toFixed(1)}">
           <div class="rec-top">
             <div class="rec-face">${portrait(b, 52)}</div>
             <div class="rec-id">
@@ -838,15 +865,43 @@
           ${underdog}
           <div class="playstyle-box">
             <div class="ps-title">플레이스타일 제안 · ${esc(cur.ko)} (만렙 기준)</div>
-            <div>${esc(item.tip || item.tactic || b.style || '')}</div>
+            <div class="ps-text" id="${psId}">${esc(item.tip || item.tactic || b.style || '')}</div>
+            ${idx === 0 ? moreBtn : ''}
           </div>
+          ${idx === 0 ? '' : moreBtn}
         </article>`;
     }).join('');
 
     // 추천 카드의 '밴됨' — 이 브롤러가 실제로 밴된 상태면 한 번 눌러 밴 슬롯에 넣고 바로 재계산.
+    // 2·3순위 카드는 탭하면 펼쳐지므로, 밴됨 클릭이 펼침 토글로 번지지 않게 여기서 끊는다.
     $('recList').querySelectorAll('[data-rec-ban]').forEach(btn => {
-      btn.onclick = () => banFromRec(btn.dataset.recBan);
+      btn.onclick = (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        banFromRec(btn.dataset.recBan);
+      };
     });
+
+    // 펼침 — 1순위는 잘린 팁 박스, 2·3순위는 카드 자체를 탭하면 근거+플레이스타일이 열린다.
+    $('recList').querySelectorAll('.rec-card').forEach(card => {
+      const more = card.querySelector('[data-rec-more]');
+      if (more) {
+        more.onclick = (e) => {
+          if (e && e.stopPropagation) e.stopPropagation();
+          toggleRecCard(card);
+        };
+      }
+      card.addEventListener('click', (e) => {
+        if (!isStepwise()) return;                 // 넓은 화면은 팁이 전부 보인다
+        const t = e.target;
+        if (t && t.closest && t.closest('[data-rec-ban], [data-rec-more]')) return;   // 각자 뜻이 있다
+        if (card.classList.contains('top1')) {
+          if (t && t.closest && t.closest('.playstyle-box')) toggleRecCard(card);   // 1순위는 팁 박스만
+          return;
+        }
+        toggleRecCard(card);
+      });
+    });
+    syncTipClips();
 
     const trioNames = cur.trio.map(id => ko(id)).join(' · ');
     $('trioBox').innerHTML = `
@@ -868,6 +923,48 @@
     setStatus(`${ko(id)} 밴 — 추천을 다시 계산했습니다.`);
     setTimeout(() => { if ($('loadStatus').textContent.indexOf('밴 —') !== -1) setStatus(''); }, 1800);
     renderAll();
+  }
+
+  // ── 추천 카드 펼치기 / 접기 ───────────────────────────────────────────────
+  // 카드를 다시 그리지 않고 클래스만 바꾼다 — 다시 그리면 스크롤이 튀고 애니메이션도 끊긴다.
+  // 상태는 state.recOpen[브롤러ID] 에 남겨 밴·픽 변경으로 재렌더돼도 펼친 카드는 유지된다.
+  function toggleRecCard(card) {
+    if (!card || !isStepwise()) return;
+    const id = card.dataset.recId;
+    if (!id) return;
+    const on = !state.recOpen[id];
+    if (on) state.recOpen[id] = true; else delete state.recOpen[id];
+    card.classList.toggle('open', on);
+    const more = card.querySelector('[data-rec-more]');
+    if (more) {
+      const top1 = card.classList.contains('top1');
+      const label = on ? '접기' : (top1 ? '플레이스타일 전체 보기' : '근거·플레이스타일 펼치기');
+      more.setAttribute('aria-expanded', on ? 'true' : 'false');
+      more.setAttribute('aria-label', label);
+      more.setAttribute('title', label);
+      more.classList.toggle('up', on);
+    }
+    syncTipClips();
+  }
+
+  // 잘린 팁에만 화살표를 붙인다 — 짧아서 다 보이는 팁에는 표시도 탭할 것도 없다.
+  // (접힌 2·3순위 카드는 팁 박스가 숨어 있어 잴 수 없으니 카드 화살표를 늘 보여 준다.)
+  function syncTipClips() {
+    const list = $('recList');
+    if (!list) return;
+    const stepwise = isStepwise();
+    list.querySelectorAll('.rec-card').forEach(card => {
+      const box = card.querySelector('.playstyle-box');
+      const more = card.querySelector('[data-rec-more]');
+      if (!box || !more) return;
+      const open = card.classList.contains('open');
+      const top1 = card.classList.contains('top1');
+      if (!stepwise || !top1) { box.classList.remove('clipped'); more.classList.remove('hide'); return; }
+      const txt = box.querySelector('.ps-text');
+      const clipped = !!txt && (txt.scrollHeight - txt.clientHeight) > 1;
+      box.classList.toggle('clipped', clipped && !open);
+      more.classList.toggle('hide', !clipped && !open);
+    });
   }
 
   // ── 모달 ────────────────────────────────────────────────────────────────
@@ -1386,7 +1483,9 @@
   // 단색 SVG 아이콘 — 이모지 대신 쓰는 최소한의 기호. 획은 1.6px 로 통일한다.
   const ICON = {
     search: '<circle cx="11" cy="11" r="7"/><path d="M16.3 16.3 21 21"/>',
-    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M5.4 5.4 18.6 18.6"/>'
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M5.4 5.4 18.6 18.6"/>',
+    // 카드 펼침 화살표 — 펼치면 CSS 가 180° 돌린다
+    chevron: '<path d="m6 9.5 6 6 6-6"/>'
   };
   function icon(name, size) {
     const s = size || 18;
@@ -1490,6 +1589,7 @@
     const poolBtn = $('btnPool');
     if (poolBtn) poolBtn.classList.toggle('on', document.body.classList.contains('pool-sheet'));
     renderSteps();
+    syncTipClips();          // 단이 바뀌면 팁이 잘리는 줄 수가 달라진다 — 화살표를 다시 잰다
   }
 
   // ── 카드 스텝(◀ / ▶ · 스텝 탭) ────────────────────────────────────────────
@@ -1518,6 +1618,7 @@
     state.step = s;
     closeHelp();
     renderSteps();
+    syncTipClips();          // 3단계가 화면에 올라온 뒤에야 잘린 줄 수를 잴 수 있다
     // 단계 카드는 한 장만 보이므로 바뀌면 맨 위부터 읽는 게 맞다. 문서가 짧아졌을 때
     // scrollIntoView 가 엉뚱한 곳까지 굴리지 않도록 직접 0 으로 올린다.
     scrollToken++;
@@ -1661,6 +1762,7 @@
       state.phase = 'early';
       state.targetOverride = '';
       state.pickTarget = 'ally';
+      state.recOpen = {};        // 펼쳤던 추천 카드도 같이 접는다
       state.step = 1;
       state.modePicker = true;
       closeModal();

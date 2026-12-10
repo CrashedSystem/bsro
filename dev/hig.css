@@ -5,6 +5,9 @@
 
      · 색은 하나가 한 가지 뜻만 갖는다 — 파랑=주요 동작/선택, 주황=밴·경고,
        빨강=상대, 하늘=아군. 모드 색은 모드 카드의 작은 표시등에만 쓴다.
+     · 선택된 세그먼트(1·2·3 단계 · 내 픽 번호 · 아군/상대)는 회색 표면이 아니라
+       **유채색 채움**으로 표시한다 — #3a3a3c 는 다크 배경에서 "눌렀다"가 읽히지 않는다.
+       채움 위 글자는 흰색이고 대비는 5:1 이상이다(dev/contrast.py 가 잰다).
      · 반투명 머티리얼(blur)은 상단 바·시트·안내 같은 **떠 있는 기능 레이어**에만.
        본문 카드에는 쓰지 않는다 (materials.md › Liquid Glass).
      · 서체는 시스템 스택 하나. iOS 타입 스케일(30/22/20/17/15/13/11)을 따른다.
@@ -33,6 +36,10 @@
     --ally: #64b5f6;
     --enemy: #ff6961;
     --ban: #ff9f0a;
+    /* 활성 세그먼트 채움 — 고른 것이 한눈에 보이게 유채색으로 채운다(흰 글자 4.5:1 이상).
+       회색 표면(--surface-3)은 다크 배경에서 "눌렀는지"가 읽히지 않았다. */
+    --ally-fill: #0b6cd8;       /* 아군 넣기 활성 — 흰 글자 5.06:1 */
+    --enemy-fill: #c8382e;      /* 상대 넣기 활성 — 흰 글자 5.17:1 */
     --radius-card: 18px;
     --ease: cubic-bezier(0.32, 0.72, 0, 1);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo",
@@ -264,6 +271,25 @@
     background: var(--surface-2); color: var(--label); font: inherit; font-size: 15px; outline: none; min-width: 0;
   }
   .field input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  /* 고급 설정 — 기본은 접힘. 서버 주소처럼 일반 사용자에게 필요 없는 값은 여기 안에만 둔다. */
+  .adv { margin-top: 12px; border-radius: 12px; background: var(--surface-2); }
+  .adv > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 13px; font-size: 13px; font-weight: 500; color: var(--label-2);
+    cursor: pointer; list-style: none; border-radius: 12px;
+  }
+  .adv > summary::-webkit-details-marker { display: none; }
+  .adv > summary::after {
+    content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: -3px 3px 0 0;
+    border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+    transform: rotate(45deg); transition: transform 0.18s var(--ease);
+  }
+  .adv[open] > summary { color: var(--label); }
+  .adv[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
+  .adv .adv-body { padding: 0 13px 13px; }
+  .adv .adv-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--label-2); word-break: break-all; }
+  .adv .adv-note code { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--label); }
+  .adv .field { margin-bottom: 8px; }
   .pool-actions, .qr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .btn-reset {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -442,9 +468,12 @@
     transition: background 0.18s var(--ease), box-shadow 0.18s var(--ease);
   }
   .seg button.active {
-    background: var(--surface-3); color: var(--label); font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(255, 255, 255, 0.04);
+    background: var(--accent-fill); color: #ffffff; font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(255, 255, 255, 0.18);
   }
+  /* 아군/상대는 팀 색으로 채운다 — 지금 누가 들어가는 중인지 색으로 먼저 읽힌다 */
+  #pickTargetSeg button[data-target="ally"].active { background: var(--ally-fill); color: #ffffff; }
+  #pickTargetSeg button[data-target="enemy"].active { background: var(--enemy-fill); color: #ffffff; }
 
   .draft-slot { margin-bottom: 16px; }
   .slot-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; font-weight: 600; color: var(--label); }
@@ -531,8 +560,20 @@
   .underdog::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; align-self: center; }
   .underdog-sub { font-weight: 400; color: var(--label-2); }
 
-  .playstyle-box { margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.55; color: var(--label); }
+  .playstyle-box { position: relative; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.55; color: var(--label); }
   .playstyle-box .ps-title { font-size: 12px; font-weight: 500; color: var(--label-2); margin-bottom: 4px; }
+  /* 펼침 화살표 — 넓은 화면은 팁이 전부 보이므로 표시하지 않는다(플로팅·모바일에서만) */
+  .rec-more {
+    display: none; position: absolute; right: 4px; bottom: 4px; z-index: 1;
+    align-items: center; justify-content: center; width: 30px; height: 30px;
+    padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: var(--accent-soft); color: var(--accent-text);
+    transition: transform 0.18s var(--ease), background 0.18s var(--ease);
+  }
+  .rec-more svg { display: block; }
+  .rec-more.up { transform: rotate(180deg); }
+  .rec-more:active { background: rgba(10, 132, 255, 0.30); }
+  .rec-more.hide { display: none; }
 
   .trio-box { margin-top: 18px; padding: 0 4px; font-size: 13px; line-height: 1.55; color: var(--label-2); }
   .trio-box strong { display: block; font-size: 15px; font-weight: 600; color: var(--label); margin-bottom: 2px; }
@@ -706,7 +747,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: background 0.18s var(--ease);
   }
-  body.mobile .step-tabs button.active { background: var(--surface-3); color: var(--label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+  body.mobile .step-tabs button.active { background: var(--accent-fill); color: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
   body.mobile .step-arrow {
     flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 12px;
     background: var(--fill); color: var(--label); font-size: 11px; cursor: pointer;
@@ -807,11 +848,17 @@
   body.mobile .rec-meta { font-size: 12.5px; margin-top: 8px; line-height: 1.5; }
   body.mobile .rec-meta .reason-pill, body.mobile .rec-meta .build-pill { font-size: 12.5px; }
   body.mobile .playstyle-box { font-size: 13px; padding: 9px 11px; margin-top: 8px; }
+  body.mobile .rec-card { cursor: pointer; }
   body.mobile .rec-card:not(.top1) .playstyle-box,
-  body.mobile .rec-card:not(.top1) .reason-pill { display: none; }   /* 2·3순위는 한 줄로 */
-  body.mobile .rec-card.top1 .playstyle-box > div:last-child {
+  body.mobile .rec-card:not(.top1) .reason-pill { display: none; }   /* 2·3순위는 한 줄로 — 탭하면 열린다 */
+  body.mobile .rec-card.top1 .playstyle-box .ps-text {
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
+  /* 펼침 화살표 — 접힌 팁 줄 끝에 살짝 얹어 자리를 차지하지 않게(0스크롤 유지) */
+  body.mobile .rec-more { display: inline-flex; }
+  body.mobile .rec-card:not(.top1) .rec-more { right: 8px; bottom: 8px; }
+  body.mobile .rec-card .playstyle-box .ps-text { padding-right: 30px; }   /* 화살표 자리를 비워 둔다(펼쳐도 줄바꿀 뿐 높이는 그대로) */
+  body.mobile .rec-card:not(.top1):not(.open) .rec-meta { padding-right: 38px; }
   body.mobile .trio-box { display: none; }
   body.mobile .gear-note { font-size: 11.5px; margin-top: 10px; line-height: 1.45; }
 
@@ -852,7 +899,7 @@
     body.mobile .rec-list { gap: 8px; }
     body.mobile .rec-card:not(.top1) .rec-sub { display: none; }
     body.mobile .rec-meta { margin-top: 6px; }
-    body.mobile .rec-card.top1 .playstyle-box > div:last-child { -webkit-line-clamp: 2; }
+    body.mobile .rec-card.top1 .playstyle-box .ps-text { -webkit-line-clamp: 2; }
     body.mobile .rec-card:not(.top1) .rec-meta { display: block; max-height: 20px; overflow: hidden; }
     body.mobile .playstyle-box { margin-top: 6px; padding: 8px 10px; }
     body.mobile .rec-face .pt { width: 42px !important; height: 42px !important; }
@@ -875,6 +922,16 @@
     body.mobile .rec-card { padding: 16px; }
     body.mobile .playstyle-box { font-size: 13.5px; padding: 11px 13px; }
   }
+
+  /* ── 카드 펼침 — 탭한 카드만 근거 + 플레이스타일 전체 설명을 연다 ─────────────
+     기본은 접힘(2·3순위 한 줄, 1순위 2~3줄 클램프)이라 단계마다 한 화면(0스크롤)은 그대로다.
+     펼친 뒤에는 내용만큼 길어지고 그때부터 스크롤이 생긴다 — 사용자가 요청한 상태다. */
+  body.mobile .rec-card.open .rec-meta { max-height: none; overflow: visible; }
+  body.mobile .rec-card.open .playstyle-box .ps-text {
+    display: block; -webkit-line-clamp: unset; overflow: visible;
+  }
+  body.mobile .rec-card.open .reason-pill { display: inline; }
+  body.mobile .rec-card.open .playstyle-box { display: block; }
 
   /* ── 플로팅(팝업) 초압축 ──────────────────────────────────────────────────
      실제 안드로이드 '팝업 화면' 창은 280×450 ~ 320×500px 다. 이 창에서 1·2·3 단계가
@@ -945,7 +1002,7 @@
     font: inherit; font-size: 11px; font-weight: 600; padding: 3px 2px; border-radius: 6px; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  body.compact .step-tabs button.active { background: var(--surface-3); color: var(--label); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  body.compact .step-tabs button.active { background: var(--accent-fill); color: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
   body.compact .step-arrow {
     flex: 0 0 auto; width: 26px; height: 26px; border: 0; border-radius: 8px;
     background: var(--fill); color: var(--label); font-size: 9px; cursor: pointer;
@@ -1126,8 +1183,20 @@
   body.compact .underdog-sub { display: none; }
   body.compact .playstyle-box { margin-top: 5px; padding: 5px 7px; font-size: 10.5px; line-height: 1.35; border-radius: 8px; }
   body.compact .playstyle-box .ps-title { display: none; }
+  body.compact .rec-card { cursor: pointer; }
   body.compact .rec-card:not(.top1) .playstyle-box { display: none; }
-  body.compact .rec-card.top1 .playstyle-box > div:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  body.compact .rec-card.top1 .playstyle-box .ps-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  body.compact .rec-more { display: inline-flex; width: 22px; height: 22px; right: 3px; bottom: 3px; }
+  body.compact .rec-more svg { width: 11px; height: 11px; }
+  body.compact .rec-card .playstyle-box .ps-text { padding-right: 22px; }
+  body.compact .rec-card:not(.top1):not(.open) .rec-meta { padding-right: 26px; }
+  /* 탭한 카드만 근거 + 플레이스타일 전체 설명 */
+  body.compact .rec-card.open .playstyle-box .ps-text {
+    display: block; -webkit-line-clamp: unset; overflow: visible;
+  }
+  body.compact .rec-card.open .reason-pill { display: inline; }
+  body.compact .rec-card.open .playstyle-box { display: block; }
+  body.compact .rec-card:not(.top1).open .playstyle-box .ps-title { display: block; }   /* 열었을 때만 제목 */
   body.compact .trio-box, body.compact .gear-note { display: none; }
 
   /* 모달 — 플로팅에서는 검색·목록에 집중 */

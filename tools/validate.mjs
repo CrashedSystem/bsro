@@ -122,6 +122,23 @@ ok(/bsro-api/.test(app), 'app.js 에 bsro-api 기본 주소 없음');
 // ── 2026-12-10 개편: 지형 · 메이저 메타 그리드 · 어거지 추천 · 카드 스텝 ──
 // 4가지가 화면과 엔진에서 실제로 연결돼 있는지만 본다(동작은 parity/test-web 이 검사).
 const engineSrc = read('engine.js');
+// 역할군은 브롤스타즈 한국어 공식 표기 — 탱커 · 저격수 · 투척수 (옛 표기 금지)
+const roleSet = new Set(meta.roles);
+ok(!['탱크', '마크스맨', '아틸러리'].some(r => roleSet.has(r)), `역할군에 옛 표기: ${meta.roles.join(',')}`);
+ok(meta.brawlers.every(b => roleSet.has(b.role)), '브롤러 role 이 roles 목록 밖');
+ok(/'저격수'/.test(engineSrc) && /'투척수'/.test(engineSrc) && !/'(마크스맨|아틸러리|탱크)'/.test(engineSrc),
+  'engine.js 역할군 표기가 공식 표기가 아님');
+const frogs = meta.brawlers.find(b => b.id === 'Thunder Frogs');
+ok(frogs && frogs.role === '투척수', `선더 프로그 역할군이 투척수가 아님: ${frogs && frogs.role}`);
+ok(/SEARCH_ALIAS/.test(app) && /썬더 프로그/.test(app), '선더 프로그 검색 별칭(썬더) 없음');
+// 데이터 생성 스크립트(legacy-seed)도 같은 표기여야 다음 meta.json 재생성에서 되돌아가지 않는다.
+const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'seeds', 'legacy-seed.json'), 'utf8'));
+ok(JSON.stringify(seed.roles) === JSON.stringify(meta.roles), 'legacy-seed.json roles 가 meta.json 과 다름');
+const seedById = new Map(seed.brawlers.map(b => [b.id, b]));
+ok(seedById.get('Thunder Frogs') && seedById.get('Thunder Frogs').role === '투척수',
+  'legacy-seed 선더 프로그 역할군이 투척수가 아님');
+const seedOld = seed.brawlers.filter(b => ['탱크', '마크스맨', '아틸러리'].includes(b.role)).map(b => b.id);
+ok(seedOld.length === 0, `legacy-seed 에 옛 역할군 표기: ${seedOld.join(',')}`);
 ok(/TERRAIN\s*=\s*\{/.test(engineSrc) && /function majorMeta/.test(engineSrc),
   'engine.js 에 지형 사전/메이저 메타 구현 없음');
 ok(/opts\.terrain/.test(engineSrc), 'engine.js 지형 가산이 opts.terrain 로만 켜지지 않음');
@@ -283,6 +300,16 @@ ok(/majorMeta\(model, cur\.id, 17\)/.test(app) && /data-mj-search/.test(app) && 
   '메이저 17종 + 17번째(18칸) 검색 타일 없음');
 // 기대 픽 수를 찾으면 자동으로 추천 화면
 ok(/function maybeAutoAdvance/.test(app) && /maybeAutoAdvance\(\)/.test(app), '자동 단계 전환 없음');
+// 밴 6칸 완료 → '2 · 픽' 자동 전환은 모바일·플로팅 **둘 다** (데스크톱 2단은 그대로)
+ok(/function afterBanChange/.test(app) && /isStepwise\(\)/.test(app) &&
+  /state\.bans\.length < 6/.test(app) && !/state\.bans\.length >= limit && isCompact\(\)/.test(app),
+  '밴 6칸 자동 전환이 스텝 UI(모바일·플로팅) 전체에 걸려 있지 않음');
+ok(/if \(kind === 'ban' && afterBanChange\(\)\) return;/.test(app), '초상화 원탭 밴이 자동 전환을 부르지 않음');
+ok(/state\.bans\.push\(id\);\s*\n\s*setStatus[\s\S]{0,400}afterBanChange\(\)/.test(app),
+  '추천 카드 밴됨이 자동 전환을 부르지 않음');
+ok(/data-qban[\s\S]{0,200}afterBanChange\(\)/.test(app), '밴 TOP 3 원탭이 자동 전환을 부르지 않음');
+ok(/closeModal\(\);\s*\n\s*renderAll\(\);\s*\n\s*afterBanChange\(\);/.test(app),
+  '109종 모달에서 밴할 때 자동 전환을 부르지 않음');
 // ? 버튼 — 도구막대 버튼 안내(반투명 콜아웃, 4초 자동 닫힘)
 ok(/id="btnHelp"/.test(html) && /id="fHelp"/.test(html) && /id="helpLayer"/.test(html),
   '? 버튼·안내 레이어 없음');
@@ -326,13 +353,18 @@ ok(/@media \(min-width: 901px\) \{\s*\.layout \{ grid-template-columns: minmax\(
 ok(/id="btnPool"/.test(html) && /body\.mobile\.pool-sheet \.pool-card \{/.test(html),
   '모바일 내 11렙 풀(헤더 버튼·시트) 없음');
 
-// 소형 인라인 검색 — 큰 모달 대신 검색창 바로 아래 목록
+// 소형 인라인 검색 — 검색창에 **타이핑**할 때만 목록이 뜨고, 검색 타일은 109종 모달을 연다
+// (2026-12-10) 예전에는 아군/상대 검색 타일까지 검색창 포커스로 바뀌어, 초상화+역할군으로
+// 전체 109종을 찾아보는 경로가 사라졌다. 둘을 다시 분리한다.
 ok(/id="floatSearchResults"/.test(html) && /\.inline-results \{/.test(html), '인라인 검색 결과 컨테이너 없음');
 ok(/function renderInlineSearch/.test(app) && /function addFromInline/.test(app) && /INLINE_MAX = 8/.test(app),
   '인라인 검색 로직 없음');
-ok(!/openModal\(state\.pickTarget, v\)/.test(app), '소형 검색이 아직 큰 모달을 연다');
-ok(/data-mj-search/.test(app) && /isStepwise\(\)/.test(app) && /inp\.focus\(\)/.test(app),
-  '검색 타일이 인라인 검색으로 이어지지 않음');
+ok(/fs\.oninput = \(\) => renderInlineSearch/.test(app) && !/openModal\(state\.pickTarget/.test(app),
+  '검색창 타이핑이 인라인 목록이 아니라 모달로 이어짐');
+ok(/data-mj-search/.test(app) && /btn\.onclick = \(\) => openModal\(btn\.dataset\.mjSearch\)/.test(app),
+  '검색 타일이 109종 모달(초상화·역할군 필터·정렬)을 열지 않음');
+ok(/id="searchInput"/.test(html) && /id="roleFilters"/.test(html) && /id="modalTitle"/.test(html),
+  '모달 검색창·역할군 필터 없음');
 
 // 새 판 — 밴·픽뿐 아니라 모드·맵 선택까지 초기 화면으로
 ok(/state\.modePicker = true/.test(app) && /localStorage\.removeItem\(LS\.map\)/.test(app) &&

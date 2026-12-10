@@ -640,7 +640,9 @@
     document.querySelectorAll('[data-act="add-ally"]').forEach(b => b.onclick = () => openModal('ally'));
     document.querySelectorAll('[data-act="add-enemy"]').forEach(b => b.onclick = () => openModal('enemy'));
     document.querySelectorAll('[data-qban]').forEach(b => b.onclick = () => {
-      if (state.bans.length < 6 && state.bans.indexOf(b.dataset.qban) === -1) { state.bans.push(b.dataset.qban); renderAll(); }
+      if (state.bans.length < 6 && state.bans.indexOf(b.dataset.qban) === -1) {
+        state.bans.push(b.dataset.qban); renderAll(); afterBanChange();
+      }
     });
 
     // 스네이크 드래프트: 고른 내 번호에 기대되는 아군·상대 인원을 슬롯 라벨에 보여 준다.
@@ -706,24 +708,12 @@
     el.querySelectorAll('[data-mj]').forEach(btn => {
       btn.onclick = () => addMajor(kind, limit, btn.dataset.mj);
     });
+    // 검색 타일 — **어느 레이아웃·어느 팀이든** 109종 전체 선택 모달(초상화 · 역할군 필터 ·
+    // 추천순/가나다 정렬)을 연다. 초상화 그리드는 이 맵 메이저 17종만 보여 주므로, 여기서
+    // 전체 로스터를 훑는 경로가 없으면 비주류 브롤러는 이름을 정확히 알아야만 고를 수 있다.
+    // (검색창 #floatSearch 에 **타이핑**하는 것은 그대로 인라인 소형 목록 — 큰 모달을 띄우지 않는다.)
     el.querySelectorAll('[data-mj-search]').forEach(btn => {
-      btn.onclick = () => {
-        const kind = btn.dataset.mjSearch;
-        // 플로팅·모바일의 아군/상대 검색은 큰 모달(109종 시트)을 띄우지 않고, 이름 입력칸으로
-        // 옮겨 바로 아래 인라인 목록으로 찾는다. 밴은 6칸이라 지금처럼 모달을 쓴다.
-        if (kind !== 'ban' && isStepwise()) {
-          state.pickTarget = kind === 'enemy' ? 'enemy' : 'ally';
-          state.targetOverride = turnKey();
-          renderAll();
-          const inp = $('floatSearch');
-          if (inp) {
-            try { inp.scrollIntoView({ block: 'nearest' }); } catch (e) {}
-            inp.focus();
-          }
-          return;
-        }
-        openModal(kind);
-      };
+      btn.onclick = () => openModal(btn.dataset.mjSearch);
     });
   }
 
@@ -732,10 +722,22 @@
     if (!slots || slots.length >= limit || slots.indexOf(id) !== -1) return;
     slots.push(id);
     renderAll();
-    // 밴 6개를 다 채우면 플로팅에서는 다음 단계(아군/상대)로 넘겨 준다.
-    if (kind === 'ban' && state.bans.length >= limit && isCompact() && state.step === 1) { goStep(2); return; }
+    // 밴 6칸을 다 채우면 스텝 UI(모바일·플로팅)는 곧바로 '2 · 픽' 으로 넘어간다.
+    if (kind === 'ban' && afterBanChange()) return;
     // 아군/상대가 "내 픽 번호"가 기대하는 수만큼 찾으면 알아서 추천으로 넘어간다.
     maybeAutoAdvance();
+  }
+
+  // ── 밴 6칸 완료 → '2 · 픽' 자동 전환 ───────────────────────────────────────
+  // 모바일·플로팅은 한 번에 한 단계만 보이므로, 밴을 6개 다 채운 뒤에는 다음 단계로 넘겨
+  // 주는 게 맞다(데스크톱은 좌우 2단이라 그대로 둔다).
+  // 2026-12-10 복구: 모바일 단이 생기면서 플로팅에만 걸려 있던 규칙이 모바일에서 빠졌고,
+  // 검색 모달 · 밴 TOP 3 · 추천 카드 '밴됨' 으로 채운 경우엔 아예 발동하지 않았다.
+  // 이제 밴이 들어가는 모든 경로(초상화 원탭 · 밴 TOP 3 · 109종 모달 · 밴됨)가 이 함수를 부른다.
+  function afterBanChange() {
+    if (!isStepwise() || state.bans.length < 6 || state.step !== 1) return false;
+    goStep(2);
+    return state.step === 2;
   }
 
   // ── 기대 픽 수가 찾으면 자동으로 추천 화면 ─────────────────────────────
@@ -923,6 +925,7 @@
     setStatus(`${ko(id)} 밴 — 추천을 다시 계산했습니다.`);
     setTimeout(() => { if ($('loadStatus').textContent.indexOf('밴 —') !== -1) setStatus(''); }, 1800);
     renderAll();
+    afterBanChange();
   }
 
   // ── 추천 카드 펼치기 / 접기 ───────────────────────────────────────────────
@@ -985,7 +988,12 @@
     }, 60);
   }
 
-  function closeModal() { $('modalBackdrop').classList.remove('open'); }
+  function closeModal() {
+    $('modalBackdrop').classList.remove('open');
+    // 검색창에 초점이 남아 있으면 "입력 중"으로 보여 단계 자동 전환이 막힌다 — 닫을 때 푼다.
+    const si = $('searchInput');
+    if (si && document.activeElement === si) { try { si.blur(); } catch (e) {} }
+  }
 
   // 검색 중(또는 플로팅에서 검색창에 포커스 중)에는 상단 메이저 메타 18 그리드를 접어
   // 검색 결과를 모달 맨 위로 올린다. 검색어가 비면 다시 보인다.
@@ -1072,6 +1080,7 @@
         if (state.modalTarget === 'enemy' && state.enemies.length < 3) state.enemies.push(id);
         closeModal();
         renderAll();
+        afterBanChange();
         maybeAutoAdvance();
       };
     });
@@ -1143,10 +1152,17 @@
   }
   const SEARCH_INDEX = {};
   const CHO_ONLY = /^[ㄱ-ㅎ]+$/;
+  // 검색 별칭 — 공식 한국어명과 달리 사람들이 더 많이 쓰는 이름. 한쪽으로만 찾히면
+  // "없는 브롤러"로 보이므로 어느 쪽으로 처도 같은 브롤러가 나오게 한다.
+  //   선더 프로그 ↔ 썬더 프로그 (official: Thunder Frogs)
+  const SEARCH_ALIAS = {
+    'Thunder Frogs': ['썬더 프로그', '썬더프로그', 'thunder frog']
+  };
   function buildSearchIndex() {
     model.brawlers.forEach(b => {
-      const text = [b.ko, b.name, b.id, b.slug].filter(Boolean).join(' ');
-      SEARCH_INDEX[b.id] = { jamo: decompose(text), cho: initials(b.ko + ' ' + b.name) };
+      const alias = SEARCH_ALIAS[b.id] || [];
+      const text = [b.ko, b.name, b.id, b.slug].concat(alias).filter(Boolean).join(' ');
+      SEARCH_INDEX[b.id] = { jamo: decompose(text), cho: initials(b.ko + ' ' + b.name + ' ' + alias.join(' ')) };
     });
   }
   function searchHit(bid, raw) {

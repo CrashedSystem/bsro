@@ -179,8 +179,10 @@
       }
     }
 
+    // 2026-12-10: 역할군 한국어 표기가 공식 표기(투척수·저격수·탱커)로 바뀌어 데이터와 같은
+    // 이름을 본다. 판단 규칙(같은 역할 중복 감점) 자체는 1.0.0 그대로다.
     var allyRoles = (state.allies || []).map(function (aid) { return model.byId[aid] && model.byId[aid].role; });
-    if (allyRoles.indexOf(b.role) !== -1 && (b.role === '아틸러리' || b.role === '마크스맨' || b.role === '탱크')) {
+    if (allyRoles.indexOf(b.role) !== -1 && (b.role === '투척수' || b.role === '저격수' || b.role === '탱커')) {
       score -= W.roleClash;
       warns.push('아군과 ' + b.role + ' 역할 중복');
     } else if ((state.allies || []).length > 0 && allyRoles.indexOf(b.role) === -1) {

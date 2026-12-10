@@ -624,14 +624,100 @@ def run_inline(browser, tag, width, height, expect):
                              " hidden: document.querySelector('#floatSearchResults').hidden})")
         check(f'{tag} 항목 탭 → 슬롯에 바로 들어감', after['ally'] == ally_before + 1, after)
         check(f'{tag} 픽 뒤 검색어·목록 초기화', after['value'] == '' and after['hidden'], after)
-    # 검색 타일 → 모달 대신 검색창 포커스
+    # 검색 타일 → 109종 모달(초상화 · 역할군 필터 · 정렬).
+    # 2026-12-10: 타이핑은 인라인 그대로, 검색 타일은 모든 팀에서 모달 — 이 창 크기에서도 쓸 수 있어야 한다.
     page.evaluate("document.querySelectorAll('#stepTabs button')[1].click()")
     page.wait_for_timeout(150)
     page.evaluate("document.querySelector('#enemyMajor .mj-search').click()")
-    page.wait_for_timeout(250)
-    st = page.evaluate("({modal: document.querySelector('#modalBackdrop').classList.contains('open'),"
-                       " active: document.activeElement && document.activeElement.id})")
-    check(f'{tag} 검색 타일 → 모달 대신 검색창', not st['modal'] and st['active'] == 'floatSearch', st)
+    page.wait_for_timeout(320)
+    st = page.evaluate("""() => { const g = document.querySelector('#brawlerGrid').getBoundingClientRect();
+        const chips = [...document.querySelectorAll('#roleFilters button')];
+        const cols = getComputedStyle(document.querySelector('#brawlerGrid')).gridTemplateColumns.split(' ').length;
+        return { modal: document.querySelector('#modalBackdrop').classList.contains('open'),
+                 n: document.querySelectorAll('#brawlerGrid .b-item').length,
+                 title: document.querySelector('#modalTitle').textContent,
+                 cols: cols, gridH: Math.round(g.height),
+                 gridTop: Math.round(g.top), gridBottom: Math.round(g.bottom),
+                 chips: chips.length, chipH: chips[0] ? Math.round(chips[0].getBoundingClientRect().height) : 0,
+                 sort: document.querySelectorAll('#sortSeg button').length,
+                 vv: Math.round(window.visualViewport ? window.visualViewport.height : innerHeight) }; }""")
+    print(f'  · {tag} 검색 모달 {st}')
+    check(f'{tag} 검색 타일 → 109종 모달', st['modal'] and st['n'] == 109 and '상대' in st['title'], st)
+    check(f'{tag} 모달 역할군 칩 8개(탱커·저격수·투척수)', st['chips'] == 8 and st['chipH'] >= 20, st)
+    check(f'{tag} 모달 정렬 3개 · 목록이 화면 안에서 스크롤 가능',
+          st['sort'] == 3 and st['gridH'] > 60 and st['gridTop'] >= 0 and st['gridBottom'] <= st['vv'] + 1, st)
+    # 역할군 필터(투척수 9종) → 검색 별칭(썬더) → 고르면 그 팀 슬롯에
+    page.evaluate("document.querySelector('#roleFilters button[data-role=\"투척수\"]').click()")
+    page.wait_for_timeout(220)
+    n_arti = page.evaluate("document.querySelectorAll('#brawlerGrid .b-item').length")
+    check(f'{tag} 투척수 필터 = 9종', n_arti == 9, n_arti)
+    page.evaluate("""() => { const i = document.querySelector('#searchInput');
+        i.value = '썬더'; i.dispatchEvent(new Event('input', { bubbles: true })); }""")
+    page.wait_for_timeout(260)
+    names = page.evaluate("[...document.querySelectorAll('#brawlerGrid .b-name')].map(e => e.textContent)")
+    check(f'{tag} 모달 검색 썬더 → 선더 프로그', names == ['선더 프로그'], names)
+    enemy_before = page.evaluate("document.querySelectorAll('#enemySlots .slot-chip.filled').length")
+    page.evaluate("document.querySelector('#brawlerGrid .b-item').click()")
+    page.wait_for_timeout(300)
+    after2 = page.evaluate("({enemy: document.querySelectorAll('#enemySlots .slot-chip.filled').length,"
+                           " modal: document.querySelector('#modalBackdrop').classList.contains('open')})")
+    check(f'{tag} 모달에서 고르면 상대 슬롯에 추가', after2['enemy'] == enemy_before + 1 and not after2['modal'], after2)
+    ctx.close()
+
+
+def run_ban_advance(browser, tag, width, height, stepwise=True):
+    """밴 6칸을 채우면 모바일·플로팅은 '2 · 픽' 으로 자동 전환, 데스크톱은 2단 그대로."""
+    ctx = browser.new_context(viewport={'width': width, 'height': height},
+                              is_mobile=stepwise, has_touch=stepwise, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: check(f'{tag} 페이지 오류 없음', False, e))
+    page.goto(BASE, wait_until='networkidle')
+    wait_ready(page)
+    ensure_mode(page)
+    if stepwise:
+        goto_step(page, 1)
+
+    def ban(n):
+        for _ in range(n):
+            clicked = page.evaluate("""() => { const b = [...document.querySelectorAll('#banMajor .mj[data-mj]')]
+                .find(x => !x.disabled); if (!b) return false; b.click(); return true; }""")
+            if not clicked:
+                break
+            page.wait_for_timeout(130)
+
+    ban(6)
+    st = page.evaluate("""() => ({ bans: document.querySelector('#banCount').textContent,
+        step: document.body.dataset.step,
+        active: [...document.querySelectorAll('#stepTabs button')].findIndex(b => b.classList.contains('active')) })""")
+    print(f'  · {tag} 6밴 {st}')
+    check(f'{tag} 초상화 원탭 6밴', st['bans'] == '6/6', st)
+    check(f'{tag} 밴 6개 → ' + ('자동 2 · 픽' if stepwise else '단계 그대로'),
+          st['step'] == ('2' if stepwise else '1'), st)
+    if stepwise:
+        check(f'{tag} 2 · 픽 탭이 활성', st['active'] == 1, st)
+        check(f'{tag} 2단계 카드가 실제로 보임', page.evaluate(
+            """getComputedStyle(document.querySelector('[data-step-panel="2"]')).display !== 'none'"""))
+
+    # 다른 경로 — 5밴 뒤 109종 모달로 6번째를 채우는 경우
+    page.evaluate("document.querySelector('#btnReset').click()")
+    page.wait_for_timeout(220)
+    ensure_mode(page)
+    if stepwise:
+        goto_step(page, 1)
+    ban(5)
+    mid = page.evaluate("({bans: document.querySelector('#banCount').textContent, step: document.body.dataset.step})")
+    check(f'{tag} 5밴이면 아직 1단계', mid['bans'] == '5/6' and mid['step'] == '1', mid)
+    page.evaluate("document.querySelector('#banMajor .mj-search').click()")
+    page.wait_for_timeout(320)
+    check(f'{tag} 밴 검색 타일 → 109종 모달', page.evaluate(
+        "document.querySelectorAll('#brawlerGrid .b-item').length") == 109)
+    page.evaluate("document.querySelector('#brawlerGrid .b-item').click()")
+    page.wait_for_timeout(320)
+    st2 = page.evaluate("""() => ({ bans: document.querySelector('#banCount').textContent,
+        step: document.body.dataset.step,
+        modal: document.querySelector('#modalBackdrop').classList.contains('open') })""")
+    check(f'{tag} 모달로 6밴 → ' + ('자동 2 · 픽' if stepwise else '단계 그대로'),
+          st2['bans'] == '6/6' and st2['step'] == ('2' if stepwise else '1') and not st2['modal'], st2)
     ctx.close()
 
 
@@ -775,10 +861,15 @@ def main():
         run_layout(browser, '초압축', 280, 450, True, '', 'float')
         run_layout(browser, '폰일반', 360, 740, True, '?compact=0', 'mobile')
         run_layout(browser, '데스크톱', 1280, 900, False, '', 'desktop')
-        print('[소형 인라인 검색]')
+        print('[소형 인라인 검색 · 검색 타일 모달]')
         run_inline(browser, '모바일', 390, 844, 'mobile')
         run_inline(browser, '초압축', 280, 450, 'float')
         run_inline(browser, '키보드 300×240', 300, 240, 'float')
+        print('[밴 6칸 완료 → 2 · 픽 자동 전환]')
+        run_ban_advance(browser, '모바일 390', 390, 844)
+        run_ban_advance(browser, '플로팅 300', 300, 460)
+        run_ban_advance(browser, '플로팅 280', 280, 450)
+        run_ban_advance(browser, '데스크톱', 1280, 900, stepwise=False)
         print('[키보드]')
         run_keyboard(browser, 360, 740, 340, '모바일')
         run_keyboard(browser, 300, 460, 240, '플로팅')

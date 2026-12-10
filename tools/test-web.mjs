@@ -93,6 +93,19 @@ check('맵 핵심 전략은 크게, 출처·표본은 작게', !!$('#mapInfoBar 
 check('추천 이유에 지형 가점 근거', [...$$('#recList .reason-pill')].some(e => /^✓ 지형 /.test(e.textContent)),
   [...$$('#recList .reason-pill')].map(e => e.textContent).join(' / '));
 
+// ── 역할군 · 검색 별칭 (2026-12-10) ──────────────────────────────────────
+// 사용자 지적: 화면에 '탱크·마크스맨·아틸러리'가 남아 있었다 — 브롤스타즈 한국어 공식 표기는
+// 탱커·저격수·투척수다. 데이터(mata.json)에서 끝까지 고쳤는지 본다.
+check('역할군 = 공식 표기(탱커·저격수·투척수)',
+  ['전체', '탱커', '저격수', '투척수', '대미지 딜러', '어쌔신', '서포터', '컨트롤러'].every(r => meta.roles.includes(r)) &&
+  !['탱크', '마크스맨', '아틸러리'].some(r => meta.roles.includes(r)), meta.roles.join(','));
+check('브롤러 role 값에도 옛 표기 없음',
+  meta.brawlers.every(b => !['탱크', '마크스맨', '아틸러리'].includes(b.role)) &&
+  meta.brawlers.every(b => meta.roles.includes(b.role)),
+  [...new Set(meta.brawlers.map(b => b.role))].join(','));
+const frogs = meta.brawlers.find(b => b.id === 'Thunder Frogs');
+check('선더 프로그 역할군 = 투척수', frogs && frogs.role === '투척수', frogs && frogs.role);
+
 // ── 메이저 메타 원탭 그리드 ─────────────────────────────────────────────
 const mjBan = $$('#banMajor .mj');
 check('밴 메이저 그리드 18종', mjBan.length === 18, String(mjBan.length));
@@ -232,22 +245,67 @@ finp.value = '';
 finp.oninput();
 await tick();
 check('검색어 비우면 목록 닫힘', $('#floatSearchResults').hidden === true);
-// 검색 타일(아군/상대)은 플로팅에서 모달 대신 검색창으로
+// ── 검색 타일 = 109종 모달(초상화 · 역할군 필터 · 정렬) ─────────────
+// 사용자 지적: 아군/상대 검색 타일까지 인라인 검색창으로 바뀌면서 109종을 초상화로 돌아보는
+// 경로가 사라졌다. 이제 타이핑은 인라인 그대로이고, **검색 타일을 누르면** 모든 팀에서 모달이 뜬다.
 check('검색 타일 클릭 전 모달 닫힘', !$('#modalBackdrop').classList.contains('open'));
 $('#allyMajor .mj-search').onclick();
 await tick();
-check('검색 타일 → 모달 대신 인라인 검색창 포커스', !$('#modalBackdrop').classList.contains('open') &&
-  window.document.activeElement === $('#floatSearch'),
-  String(window.document.activeElement && window.document.activeElement.id));
-// 밴 검색 타일은 지금처럼 모달(109종)
+check('아군 검색 타일 → 109종 모달', $('#modalBackdrop').classList.contains('open') &&
+  /아군/.test($('#modalTitle').textContent) && $$('#brawlerGrid .b-item').length === 109,
+  $('#modalTitle').textContent + ' / ' + $$('#brawlerGrid .b-item').length);
+check('모달에 역할군 필터(공식 표기)',
+  ['탱커', '저격수', '투척수'].every(r => $$('#roleFilters button').some(b => b.dataset.role === r)),
+  $$('#roleFilters button').map(b => b.textContent).join(','));
+check('모달에 초상화 109 · 정렬 세그 3개', $$('#brawlerGrid .b-item img.pt').length === 109 &&
+  $$('#sortSeg button').length === 3, $$('#sortSeg button').length);
+check('검색 타일은 인라인 목록을 열지 않음', $('#floatSearchResults').hidden === true);
+// 역할군 필터 = 투척수(선더 프로그 포함)
+const arti = meta.brawlers.filter(b => b.role === '투척수').map(b => b.ko).sort();
+$('#roleFilters button[data-role="투척수"]').onclick();
+await tick();
+check('투척수 필터 = 9종 · 선더 프로그 포함',
+  $$('#brawlerGrid .b-item').length === arti.length && arti.includes('선더 프로그') &&
+  $$('#brawlerGrid .b-name').map(e => e.textContent).sort().join(',') === arti.join(','),
+  $$('#brawlerGrid .b-name').map(e => e.textContent).join(','));
+// 검색 별칭 — 썬더로 처도 선더 프로그가 나온다(발음 차이)
+$('#searchInput').oninput({ target: { value: '썬더' } });
+await tick();
+check('모달 검색 "썬더" → 선더 프로그', $$('#brawlerGrid .b-name').some(e => e.textContent === '선더 프로그'),
+  $$('#brawlerGrid .b-name').map(e => e.textContent).join(','));
+$('#searchInput').oninput({ target: { value: '' } });
+await tick();
+$('#btnCloseModal').onclick();
+await tick();
+check('모달 닫힘', !$('#modalBackdrop').classList.contains('open'));
+$('#enemyMajor .mj-search').onclick();
+await tick();
+check('상대 검색 타일 → 같은 109종 모달', $('#modalBackdrop').classList.contains('open') &&
+  /상대/.test($('#modalTitle').textContent) && $$('#brawlerGrid .b-item').length === 109,
+  $('#modalTitle').textContent);
+$('#btnCloseModal').onclick();
+await tick();
 $('#banMajor .mj-search').onclick();
 await tick();
-check('밴 검색 타일은 모달 유지', $('#modalBackdrop').classList.contains('open'));
+check('밴 검색 타일 → 109종 모달', $('#modalBackdrop').classList.contains('open') &&
+  /밴/.test($('#modalTitle').textContent), $('#modalTitle').textContent);
 $('#btnCloseModal').onclick();
 await tick();
 check('알파벳 입력도 인라인 결과', (() => { finp.value = 'edg'; finp.oninput(); return !$('#floatSearchResults').hidden &&
   $$('#floatSearchResults .ih-n').some(e => e.textContent.includes('에드거')); })(),
   $$('#floatSearchResults .ih-n').map(e => e.textContent).join(','));
+// 검색 별칭은 소형 인라인 목록에서도 같다 — 썬더 / 선더 어느 쪽이든 선더 프로그
+finp.value = '썬더';
+finp.oninput();
+await tick();
+check('인라인 검색 "썬더" → 선더 프로그', !$('#floatSearchResults').hidden &&
+  $$('#floatSearchResults .ih-n').some(e => e.textContent.includes('선더 프로그')),
+  $$('#floatSearchResults .ih-n').map(e => e.textContent).join(','));
+check('인라인 검색은 여전히 모달을 열지 않음', !$('#modalBackdrop').classList.contains('open'));
+// Enter = 지금 팀 슬롯에 첫 결과 — 아군으로 바꿔서 확인한다(대상은 자동 차례가 정한다)
+const allyTargetBtn = $('#pickTargetSeg button[data-target="ally"]');
+if (allyTargetBtn) allyTargetBtn.onclick();
+await tick();
 finp.value = '그리';
 finp.oninput();
 await tick();
@@ -797,6 +855,115 @@ check('index.html 원본에도 type 없는 <button> 없음',
 const sources = ['index.html', 'app.js', 'engine.js', 'sw.js', 'manifest.webmanifest', 'README.md']
   .map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
 check('소스에 플레이어 태그로 보이는 문자열 없음', !/\b[0289PYLQGRJCUV]{8,12}\b/.test(sources));
+
+// ── 모바일 단(341~900px) — 밴 6칸 자동 전환 · 검색 타일 모달 ─────────────────
+// jsdom 기본 창은 1024×768(데스크톱)이라, 모바일 단은 창 크기를 바꾼 새 문서로 본다.
+// (스크롤·레이아웃 실측은 test-mobile.py 가 진짜 크로미움으로 본다 — 여기서는 로직만.)
+async function mobileScenario() {
+  const mdom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://crashedsystem.github.io/bsro/' });
+  const w = mdom.window;
+  Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
+  w.localStorage.clear();
+  w.scrollTo = () => {};
+  w.Element.prototype.scrollIntoView = () => {};
+  w.fetch = window.fetch;                 // 위의 meta/curated 픽스처를 그대로 쓴다
+  w.eval(fs.readFileSync(path.join(ROOT, 'engine.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'));
+  await new Promise(r => setTimeout(r, 400));
+  const q = (s) => w.document.querySelector(s);
+  const qa = (s) => [...w.document.querySelectorAll(s)];
+  const t = () => new Promise(r => setTimeout(r, 30));
+  const step = () => w.document.body.dataset.step;
+
+  check('모바일 390: 레이아웃 mobile', w.document.body.dataset.layout === 'mobile',
+    w.document.body.dataset.layout);
+  check('모바일 390: 단계 탭 3개(스텝 UI)', qa('#stepTabs button').length === 3);
+  qa('#modeTabs button')[0].click();          // 젬 그랩
+  await t();
+  check('모바일: 1 · 맵 에서 시작', step() === '1', step());
+  for (let i = 0; i < 6; i++) {
+    const tile = qa('#banMajor .mj').find(b => !b.disabled);
+    if (!tile) break;
+    tile.click();
+    await t();
+  }
+  check('모바일: 원탭만으로 6밴', q('#banCount').textContent === '6/6', q('#banCount').textContent);
+  check('모바일: 밴 6개 → 자동 2 · 픽', step() === '2', step());
+  check('모바일: 2단계 탭이 활성', qa('#stepTabs button')[1].classList.contains('active'));
+
+  // 검색 모달로 6번째를 채우는 경우에도 자동 전환
+  q('#btnReset').click();
+  await t();
+  qa('#modeTabs button')[0].click();
+  await t();
+  for (let i = 0; i < 5; i++) {
+    const tile = qa('#banMajor .mj').find(b => !b.disabled);
+    if (!tile) break;
+    tile.click();
+    await t();
+  }
+  check('모바일: 5밴이면 아직 1 · 맵', q('#banCount').textContent === '5/6' && step() === '1',
+    q('#banCount').textContent + '/' + step());
+  q('#banMajor .mj-search').click();
+  await t();
+  q('#brawlerGrid .b-item').click();          // 109종 모달에서 여섯 번째 밴
+  await t();
+  check('모바일: 모달로 6밴 + 자동 2 · 픽', q('#banCount').textContent === '6/6' && step() === '2',
+    q('#banCount').textContent + '/' + step());
+
+  // 2 · 픽 검색 타일 → 109종 모달, 모달에서 고르면 그 팀 슬롯에 들어간다
+  qa('#stepTabs button')[1].click();
+  await t();
+  q('#enemyMajor .mj-search').click();
+  await t();
+  check('모바일: 검색 타일 → 109종 모달', q('#modalBackdrop').classList.contains('open') &&
+    qa('#brawlerGrid .b-item').length === 109 && /상대/.test(q('#modalTitle').textContent),
+    q('#modalTitle').textContent + ' / ' + qa('#brawlerGrid .b-item').length);
+  q('#searchInput').oninput({ target: { value: '썬더' } });
+  await t();
+  check('모바일 모달: \'썬더\' → 선더 프로그',
+    qa('#brawlerGrid .b-name').some(e => e.textContent === '선더 프로그'),
+    qa('#brawlerGrid .b-name').map(e => e.textContent).join(','));
+  q('#brawlerGrid .b-item').click();
+  await t();
+  check('모바일: 모달에서 고르면 상대 슬롯에 추가', q('#enemyCount').textContent === '1/3',
+    q('#enemyCount').textContent);
+  // 타이핑은 그대로 인라인 — 큰 모달을 띄우지 않는다
+  const finp2 = q('#floatSearch');
+  finp2.focus();
+  finp2.value = '썬더';
+  finp2.oninput();
+  await t();
+  check('모바일: 타이핑은 인라인 목록(모달 아님)', !q('#floatSearchResults').hidden &&
+    !q('#modalBackdrop').classList.contains('open') &&
+    qa('#floatSearchResults .ih-n').some(e => e.textContent.includes('선더 프로그')),
+    qa('#floatSearchResults .ih-n').map(e => e.textContent).join(','));
+  finp2.blur();
+  await t();
+
+  // 데스크톱(≥901)은 2단 그대로 — 밴 6개로 단계를 옮기지 않는다
+  Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 900, configurable: true });
+  w.dispatchEvent(new w.Event('resize'));
+  await new Promise(r => setTimeout(r, 220));
+  check('데스크톱 1280: 레이아웃 desktop', w.document.body.dataset.layout === 'desktop',
+    w.document.body.dataset.layout);
+  q('#btnReset').click();
+  await t();
+  qa('#modeTabs button')[0].click();
+  await t();
+  for (let i = 0; i < 6; i++) {
+    const tile = qa('#banMajor .mj').find(b => !b.disabled);
+    if (!tile) break;
+    tile.click();
+    await t();
+  }
+  check('데스크톱: 6밴 처리', q('#banCount').textContent === '6/6', q('#banCount').textContent);
+  check('데스크톱: 단계는 그대로(2단 유지)', step() === '1', step());
+  w.close();
+}
+await mobileScenario();
 
 console.log(fail.length ? `\n실패 ${fail.length}건: ${fail.join(' / ')}` : '\nALL PASS');
 process.exit(fail.length ? 1 : 0);

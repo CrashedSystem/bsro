@@ -1,7 +1,7 @@
 {
-  "version": "2026-12-16+dc2f08c2ae6f",
-  "hash": "dc2f08c2ae6ff57743c3e82f08d1d790a824c2726719e5df45a803e5fa4cfcb2",
-  "generatedAt": "2026-12-16T08:40:09.816Z",
+  "version": "2026-12-16+d45dd3c612ac",
+  "hash": "d45dd3c612ac819fbf0cc5fd77da609798d1586525326807161c6403ac25bff6",
+  "generatedAt": "2026-12-16T21:10:44.763Z",
   "counts": {
     "brawlers": 109,
     "maps": 24,
@@ -29,5 +29,7 @@
       "failed": 0
     }
   },
-  "extras": []
+  "extras": [
+    "30%"
+  ]
 }
